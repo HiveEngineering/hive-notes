@@ -236,6 +236,7 @@ table.ed td textarea{min-height:60px}
 .steps button{flex:1 0 auto;min-height:48px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:700;cursor:pointer;padding:6px 12px;color:var(--ink)}
 .steps button.on{background:var(--blue);color:var(--navy);border-color:var(--blue)}
 .steps button .ok{color:#3c7d16}
+.ppe{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px 14px;margin-top:8px}.ppe .chk{min-height:44px}.ppe .chk.none{font-weight:700}
 .check li{margin:4px 0}.check .no{color:var(--ext)}.check .yes{color:#3c7d16}
 .note{font-size:14px;color:var(--muted);white-space:pre-wrap}
 .callout{border-left:4px solid var(--ext);padding:8px 12px;background:light-dark(#fff4f4,#2a1416);border-radius:8px;font-weight:700;color:light-dark(#9b1c1c,#ffb4b4)}
@@ -260,7 +261,7 @@ details>summary{cursor:pointer;font-weight:600;min-height:36px;display:flex;alig
 <script>
 {
 'use strict';
-const VERSION = '0.6.0';
+const VERSION = '0.6.1';
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -553,6 +554,8 @@ function render() {
   if (!S.me) return viewLogin(app);
   if (S.me.noProfile) return viewNoProfile(app);
   const v = VIEWS[S.view] || VIEWS.home; v(app);
+  const st = $('.steps'), on = st && $('.steps .on'); // keep the current step tab in view on narrow screens
+  if (on && st.scrollWidth > st.clientWidth) st.scrollLeft += on.getBoundingClientRect().left - st.getBoundingClientRect().left - (st.clientWidth - on.offsetWidth) / 2;
 }
 
 /* ---------- login ---------- */
@@ -715,8 +718,8 @@ function viewPlan(app) {
     <h1>${esc(d.title || 'New safety plan')}</h1><div class="row small muted"><span class="chip ${c}">${t}</span>${d.projectNo ? esc(d.projectNo) + ' · ' : ''}${esc((staffById(P.owner) || {}).full_name || '')}${P.submitted_at ? ' · submitted ' + fmtDT(P.submitted_at) : ''}${P.emailed_at ? ' · emailed' : ''}${P.reviewed_at ? ' · reviewed ' + fmtDT(P.reviewed_at) + ' by ' + esc((staffById(P.reviewed_by) || {}).full_name || '') : ''}</div></div>
     <div class="row">${planActions(P)}</div></div>
   ${!ed && P.status !== 'draft' ? `<div class="band small">This plan has been submitted and is read-only.${P.owner === S.me.id && P.status === 'submitted' ? ' Use “Reopen to edit” to change it and send it again.' : ''}</div>` : ''}
-  <div class="steps" role="tablist"><button class="${step === 1 ? 'on' : ''}" data-step="1">1 · Project info</button><button class="${step === 2 ? 'on' : ''}" data-step="2">2 · Hazard assessment</button><button class="${step === 3 ? 'on' : ''}" data-step="3">3 · ${ed ? 'Review &amp; submit' : 'Summary'}</button></div>
-  <form id="pform" onsubmit="return false">${step === 1 ? stepInfo(P, ed) : step === 2 ? stepHazards(P, ed) : stepSubmit(P, ed)}</form>`;
+  <div class="steps" role="tablist">${['Project info', 'Hazard assessment', 'PPE', 'Declarations', ed ? 'Review &amp; submit' : 'Summary'].map((l, i) => `<button class="${step === i + 1 ? 'on' : ''}" data-step="${i + 1}">${i + 1} · ${l}</button>`).join('')}</div>
+  <form id="pform" onsubmit="return false">${[stepInfo, stepHazards, stepPpe, stepDecl, stepSubmit][Math.min(Math.max(step, 1), 5) - 1](P, ed)}</form>`;
   if (!ed) $$('#pform input,#pform select,#pform textarea').forEach(i => i.disabled = true);
   $$('#pform textarea').forEach(autoGrow);
   initPads(ed);
@@ -769,7 +772,24 @@ function stepHazards(n, ed) {
   <datalist id="resps">${resps.map(r => `<option value="${esc(r)}">`).join('')}</datalist>
   <div class="hz-head"><span>#</span><span>Activity / hazard</span><span>Hazard description</span><span>Responsibility</span><span>Risk level</span><span>Control measures</span><span>Residual risk</span><span></span></div>
   <div id="rows">${d.rows.length ? d.rows.map((r, i) => hzRow(r, i, ed)).join('') : `<div class="empty">No activities or hazards yet. Tap <b>New activity or hazard</b> to pick from the library, or load a template.</div>`}</div>
-  <div class="card"><h3 style="margin-top:0">Notes</h3><p class="note">${esc(T.notes)}</p>
+  <div class="card"><h3 style="margin-top:0">Notes</h3><p class="note">${esc(T.notes)}</p></div>
+  <div class="sticky-actions"><button class="btn" data-step="1">← Project info</button><button class="btn pri" data-step="3">Next: PPE →</button></div>`;
+}
+const PPE_LIST = [['hardhat', 'Hard Hat'], ['dustmask', 'Dust Mask'], ['hivis', 'High Visibility Vest/Clothing'], ['nitrile', 'Nitrile Gloves'], ['tyvek', 'Tyvek Suit'], ['hearing', 'Hearing Protection'], ['winter', 'Winter Clothing'], ['respirator', 'Half-Face Fit-Tested Respirator'], ['boots', 'Safety Boots'], ['eye', 'Eye Protection'], ['other', 'Other'], ['none', 'None Required']];
+const ppeLabel = (d, k) => k === 'other' && (d.ppeOther || '').trim() ? 'Other: ' + d.ppeOther.trim() : (PPE_LIST.find(x => x[0] === k) || [, k])[1];
+function stepPpe(n, ed) {
+  const d = n.data, on = new Set(d.ppe || []);
+  return `<div class="band"><b>${esc(d.title || 'Untitled')}</b> · ${esc(d.projectNo)} · PM ${esc((staffById(n.pm) || {}).full_name || '—')} · ${fmtD(d.date)}</div>
+  <div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Personal protective equipment (PPE) <span class="req" style="color:var(--ext)">*</span></h2><span class="muted small">${on.size ? on.size + ' checked' : 'Nothing checked yet'}</span></div>
+   <p class="small muted">Check everything that is in use on this site or project. If none is needed, check <b>None Required</b>.</p>
+   <div class="ppe">${PPE_LIST.map(([k, l]) => `<label class="chk${k === 'none' ? ' none' : ''}"><input type="checkbox" data-ppe="${k}" ${on.has(k) ? 'checked' : ''}> ${esc(l)}</label>`).join('')}</div>
+   ${on.has('other') ? `<div style="margin-top:10px">${fld('Other PPE – describe', 'ppeOther', d.ppeOther || '', {req: 1})}</div>` : ''}</div>
+  <div class="sticky-actions"><button class="btn" data-step="2">← Hazard assessment</button><button class="btn pri" data-step="4">Next: declarations →</button></div>`;
+}
+function stepDecl(n, ed) {
+  const d = n.data, T = S.cfg.texts;
+  return `<div class="band"><b>${esc(d.title || 'Untitled')}</b> · ${esc(d.projectNo)} · PM ${esc((staffById(n.pm) || {}).full_name || '—')} · ${fmtD(d.date)}</div>
+  <div class="card"><h2 style="margin-top:0">Declarations</h2>
    <p style="font-weight:700;margin-bottom:4px">${esc(T.violence)} <span class="req" style="color:var(--ext)">*</span></p>
    <div class="row"><label class="chk"><input type="radio" name="vio" data-vio="yes" ${d.violence === true ? 'checked' : ''}> Yes</label><label class="chk"><input type="radio" name="vio" data-vio="no" ${d.violence === false ? 'checked' : ''}> No</label></div>
    ${d.violence === true ? '<p class="callout">Contact your local safety coordinator or manager for additional follow-up before work starts.</p>' : ''}
@@ -779,7 +799,7 @@ function stepHazards(n, ed) {
    <p class="muted small">Optional: other staff going to site can read the assessment and sign here (note 3).</p>
    ${(d.crew || []).map((c, i) => `<div class="sign" style="margin:10px 0"><div class="row" style="justify-content:space-between"><label class="f" style="flex:1">Name<input type="text" data-crew="${i}" value="${esc(c.name)}"></label>${ed ? `<button class="btn sm warn" data-act="delcrew" data-i="${i}">Remove</button>` : ''}</div>${padHtml('crew.' + i, c.sig, ed)}</div>`).join('')}</div>
   ${signBlock('sign2', 'Page 2 sign-off', T.signP2, d.sign2, ed)}
-  <div class="sticky-actions"><button class="btn" data-step="1">← Project info</button><button class="btn pri" data-step="3">Next: ${ed ? 'review &amp; submit' : 'summary'} →</button></div>`;
+  <div class="sticky-actions"><button class="btn" data-step="3">← PPE</button><button class="btn pri" data-step="5">Next: ${ed ? 'review &amp; submit' : 'summary'} →</button></div>`;
 }
 const siteQs = () => { const q = String(S.cfg.texts.siteQuestions || '').split('\n').map(x => x.trim()).filter(Boolean); return q.length ? q : DEFAULT_TEXTS.siteQuestions.split('\n'); }; // mandatory: never empty
 // Drafts follow the current wording; submitted plans keep the questions they were answered with.
@@ -895,10 +915,12 @@ function problems(n) {
   if (!d.sign1 || !d.sign1.sig) p.push([1, 'Page 1 signature']);
   if (!d.rows.length) p.push([2, 'At least one activity or hazard']);
   d.rows.forEach((r, i) => { const m = []; if (!r.name.trim()) m.push('name'); if (!normCode(r.risk)) m.push('risk level'); if (!r.control.trim()) m.push('control measures'); if (!normCode(r.residual)) m.push('residual risk'); if (m.length) p.push([2, `Row ${i + 1}: ${m.join(', ')}`]); });
-  if (d.violence == null) p.push([2, 'Answer the heightened-risk-of-violence question']);
-  const unanswered = planQs(d, true).filter(q => !q.a).length; if (unanswered) p.push([2, `Answer the site and work area question${unanswered > 1 ? 's' : ''} (${unanswered} left)`]);
-  (d.crew || []).forEach((c, i) => { if (!c.name.trim() || !c.sig) p.push([2, `Crew acknowledgement ${i + 1}: name and signature`]); });
-  if (!d.sign2 || !d.sign2.sig) p.push([2, 'Page 2 signature']);
+  if (!(d.ppe || []).length) p.push([3, 'Check the PPE in use (or None Required)']);
+  else if ((d.ppe || []).includes('other') && !(d.ppeOther || '').trim()) p.push([3, 'Describe the “Other” PPE']);
+  if (d.violence == null) p.push([4, 'Answer the heightened-risk-of-violence question']);
+  const unanswered = planQs(d, true).filter(q => !q.a).length; if (unanswered) p.push([4, `Answer the site and work area question${unanswered > 1 ? 's' : ''} (${unanswered} left)`]);
+  (d.crew || []).forEach((c, i) => { if (!c.name.trim() || !c.sig) p.push([4, `Crew acknowledgement ${i + 1}: name and signature`]); });
+  if (!d.sign2 || !d.sign2.sig) p.push([4, 'Page 2 signature']);
   return p;
 }
 function stepSubmit(n, ed) {
@@ -908,6 +930,7 @@ function stepSubmit(n, ed) {
   return `<div class="grid2"><div class="card"><h2 style="margin-top:0">${ed ? 'Before you submit' : 'Summary'}</h2>
     ${ed ? (pr.length ? `<ul class="check">${pr.map(([s, m]) => `<li class="no">✕ ${esc(m)} <button type="button" class="btn sm" data-step="${s}">Go to page ${s}</button></li>`).join('')}</ul>` : '<p class="yes" style="color:#3c7d16;font-weight:700">✓ Everything needed is filled in and signed.</p>') : ''}
     <table class="ed" style="max-width:420px"><thead><tr><th>Level</th><th>Risk</th><th>Residual</th></tr></thead><tbody>${counts.map(([l, a, b]) => `<tr><td><span class="risk ${l}" style="min-height:28px;min-width:70px">${LEVEL_NAME[l]}</span></td><td>${a}</td><td>${b}</td></tr>`).join('')}</tbody></table>
+    <p class="small"><b>PPE:</b> ${(d.ppe || []).length ? PPE_LIST.filter(([k]) => d.ppe.includes(k)).map(([k]) => esc(ppeLabel(d, k))).join(', ') : '<span class="muted">not recorded</span>'}</p>
     ${d.rows.some(r => levelOf(r.residual) === 'Ext' || levelOf(r.residual) === 'High') ? '<p class="callout">Some residual risks are still High or Extreme. Review the control measures with the PM before work starts.</p>' : ''}
     </div>
    <div class="card"><h2 style="margin-top:0">Send to</h2>
@@ -917,7 +940,7 @@ function stepSubmit(n, ed) {
     ${ed ? `<div class="row"><button type="button" class="btn" data-act="preview">Preview PDF</button><button type="button" class="btn pri" data-act="submit" ${pr.length ? 'disabled' : ''}>Submit to PM</button></div>` : `<div class="row"><button type="button" class="btn" data-act="pdf">Download PDF</button></div>`}
    </div></div>
    ${codes.length ? `<div class="card"><h3 style="margin-top:0">SOP / SWP documents referenced</h3>${docChips(codes.join(', ').replace(/(SWP|SJP|SOP) /g, '$1 '), true)}<p class="muted small">Tap one to open it. ✓ means it’s saved on this device for use without a signal.</p></div>` : ''}
-   <div class="sticky-actions"><button class="btn" data-step="2">← Hazard assessment</button></div>`;
+   <div class="sticky-actions"><button class="btn" data-step="4">← Declarations</button></div>`;
 }
 
 /* pickers */
@@ -974,6 +997,8 @@ document.addEventListener('change', e => {
   if (t.matches('[data-pm]')) { P.pm = t.value || null; touch(); }
   if (t.matches('[data-comm]')) { const c = S.cfg.emergency.communities.find(x => x.id === t.value); P.data.community = t.value; if (c) { P.data.emergency = {...c.v}; if (!P.data.address) {} } touch(); render(); }
   if (t.dataset.vio) { P.data.violence = t.dataset.vio === 'yes'; touch(); render(); }
+  if (t.dataset.ppe && !isObs(P) && !isHaz(P) && !isGn(P)) { let on = new Set(P.data.ppe || []), k = t.dataset.ppe; if (t.checked) { if (k === 'none') on = new Set(['none']); else { on.delete('none'); on.add(k); } } else on.delete(k);
+    P.data.ppe = PPE_LIST.map(x => x[0]).filter(x => on.has(x)); touch(); const y = scrollY; render(); scrollTo(0, y); }
   if (t.dataset.onsite) { const on = new Set(P.data.onsite || []); t.checked ? on.add(t.dataset.onsite) : on.delete(t.dataset.onsite); P.data.onsite = [...on]; touch(); const c = t.closest('.card').querySelector('.muted.small'); if (c) c.textContent = on.size + ' checked'; }
   if (t.dataset.sq != null) { const qs = planQs(P.data, true); qs[+t.dataset.sq].a = t.value; P.data.checks = qs; touch(); }
   if (t.matches('[data-photo]') && t.files && t.files.length) { const f = [...t.files]; t.value = ''; addPhotos(f); }
@@ -1083,6 +1108,15 @@ async function buildPdf(n, att = []) {
       headStyles: {fillColor: [229, 248, 255], textColor: navy, fontStyle: 'bold'}, head: [['Site and work area', 'Yes', 'No', 'N/A']],
       body: sq.map(q => [q.q, q.a === 'yes' ? 'X' : '', q.a === 'no' ? 'X' : '', q.a === 'na' ? 'X' : '']),
       columnStyles: {1: {cellWidth: 40, halign: 'center', fontStyle: 'bold'}, 2: {cellWidth: 40, halign: 'center', fontStyle: 'bold'}, 3: {cellWidth: 40, halign: 'center', fontStyle: 'bold'}}});
+    y = doc.lastAutoTable.finalY + 8;
+  }
+  if (Array.isArray(d.ppe)) { // PPE in use: three columns of tick boxes
+    const items = PPE_LIST.map(([k]) => [d.ppe.includes(k) ? 'X' : '', ppeLabel(d, k)]), body = [];
+    for (let r = 0; r < 4; r++) body.push([0, 1, 2].flatMap(c => items[c * 4 + r] || ['', '']));
+    if (y > H - 130) { doc.addPage(); y = 80; }
+    doc.autoTable({startY: y, margin: {left: M, right: M, top: 80}, theme: 'grid', styles: {fontSize: 8, cellPadding: 2.5, textColor: navy, lineColor: [200, 215, 222]},
+      headStyles: {fillColor: [229, 248, 255], textColor: navy, fontStyle: 'bold'}, head: [[{content: 'Personal Protective Equipment (PPE) in use', colSpan: 6}]], body,
+      columnStyles: {0: {cellWidth: 22, halign: 'center', fontStyle: 'bold'}, 2: {cellWidth: 22, halign: 'center', fontStyle: 'bold'}, 4: {cellWidth: 22, halign: 'center', fontStyle: 'bold'}}});
     y = doc.lastAutoTable.finalY + 8;
   }
   const codes = [...new Set(d.rows.flatMap(r => docCodes(r.control)))].sort((a, b) => docSort({code: a}, {code: b})); const dm = docMap();
