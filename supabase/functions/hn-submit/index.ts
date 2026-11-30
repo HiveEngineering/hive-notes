@@ -82,12 +82,17 @@ const cors = {
 };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 
-// Works with both the older service_role key and the newer secret keys (sb_secret_...).
+// Prefers the newer secret keys (sb_secret_...), then the older service_role key.
 function serviceKey(): string {
-  const legacy = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (legacy) return legacy;
-  try { const keys = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}"); return keys.default ?? Object.values(keys)[0] as string; } catch { return ""; }
+  try { const keys = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}"); const k = keys.default ?? Object.values(keys)[0]; if (k) return k as string; } catch { /* not set */ }
+  return Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 }
+function publicKey(): string {
+  try { const keys = JSON.parse(Deno.env.get("SUPABASE_PUBLISHABLE_KEYS") ?? "{}"); const k = keys.default ?? Object.values(keys)[0]; if (k) return k as string; } catch { /* not set */ }
+  return Deno.env.get("SUPABASE_ANON_KEY") ?? "";
+}
+// A client that acts as the signed-in person (row level security applies), like the app does.
+const asUser = (jwt: string) => createClient(Deno.env.get("SUPABASE_URL")!, publicKey(), { auth: { persistSession: false }, global: { headers: { Authorization: `Bearer ${jwt}` } } });
 
 // ---------- function ----------
 
@@ -104,7 +109,8 @@ Deno.serve(async (req) => {
 
     const body = await req.json();
     noteId = String(body.note_id ?? "");
-    const { data: n } = await admin.from("hn_notes").select("*").eq("id", noteId).maybeSingle();
+    const { data: n, error: ne } = await admin.from("hn_notes").select("*").eq("id", noteId).maybeSingle();
+    if (ne) return json({ error: `The hn-submit function’s server key isn’t working (${ne.message}). In Supabase → Project Settings → API Keys, make sure a secret key exists, then redeploy hn-submit.` }, 500);
     if (!n) return json({ error: "Plan not found" }, 404);
     if (n.owner !== u.user.id) return json({ error: "Only the person who submitted the plan can send it" }, 403);
     if (n.status !== "submitted") return json({ error: "The plan is not submitted" }, 400);
@@ -130,6 +136,7 @@ Deno.serve(async (req) => {
     const rows = Array.isArray(d.rows) ? (d.rows as Record<string, string>[]) : [];
     const date = (n.submitted_at ?? new Date().toISOString()).slice(2, 10);
     const filename = `${title} - ${no} - Safety Plan ${date}.pdf`.replace(/[\\/:*?"<>|]/g, "-");
+    const isObs = n.section === "observation";
     const violence = d.violence === true;
 
     const text = `${intro}\n\nProject: ${title} (${no})\nLocation: ${d.address ?? ""}\nSubmitted by ${owner.full_name} on ${when}.\n${rows.length} activities / hazards assessed.${violence ? "\nHeightened risk of violence: YES – follow up with the safety coordinator." : ""}${link ? `\n\nOpen in Hive-Notes (to mark it reviewed): ${link}` : ""}`;
@@ -141,7 +148,54 @@ Deno.serve(async (req) => {
 ${violence ? `<p style="background:#fff4f4;border-left:4px solid #C62828;padding:8px 12px;font-weight:700;color:#9b1c1c">Heightened risk of violence: YES – follow up with the safety coordinator.</p>` : ""}
 ${link ? `<p><a href="${escHtml(link)}" style="display:inline-block;background:#00ADEF;color:#0F2A36;font-weight:700;padding:12px 18px;border-radius:10px;text-decoration:none">Open in Hive-Notes</a></p><p style="color:#5b6b73;font-size:13px">Open it in Hive-Notes to mark it reviewed. The PDF is attached.</p>` : "<p>The PDF is attached.</p>"}`);
 
-    await sendMail({ to: [pm.email], cc: owner.email !== pm.email ? [owner.email] : [], replyTo: owner.email, subject: `${title} - ${no} - Safety Plan`, text, html, attachments: [{ filename, content: pdf, type: "application/pdf" }] });
+    // copies: the submitter plus the section's default email list (Admin → Report email lists)
+    const section = String(n.section ?? "safety");
+    const { data: ml } = await admin.from("hn_config").select("data").eq("key", "mailing").maybeSingle();
+    const listed = (((ml?.data ?? {}) as Record<string, unknown>)[section] ?? []) as unknown[];
+    const okAddr = (a: string) => /^[^\s@,;<>]+@[^\s@,;<>]+\.[a-z]{2,}$/i.test(a);
+    const cc = [...new Set([owner.email, ...listed.map((x) => String(x).trim().toLowerCase())])].filter((a) => a && okAddr(a) && a.toLowerCase() !== String(pm.email).toLowerCase()).slice(0, 40);
+    if (n.section === "hazmat") { // Regulated Materials (Designated Substances) Survey PDF
+      const bld = String(d.buildingName ?? n.title ?? ""), sDate = String(d.date ?? "").slice(0, 10);
+      const rooms = Array.isArray(d.rooms) ? d.rooms.length : 0, photos = Array.isArray(d.photos) ? d.photos.length : 0;
+      let samples = 0; for (const list of Object.values((d.items ?? {}) as Record<string, unknown[]>)) for (const it of (list ?? []) as Record<string, unknown>[]) if (it && it.sid) samples++;
+      const hText = `Please find attached the Regulated Materials Survey for ${bld} (${no}), ${sDate}.\n\nSubmitted by ${owner.full_name} on ${when}.\n${rooms} rooms, ${samples} samples, ${photos} photos.${link ? `\n\nOpen in Hive-Notes (to mark it reviewed): ${link}` : ""}`;
+      const hHtml = htmlWrap(`${bld} – ${no} – Regulated Materials Survey`, `<p>Please find attached the Regulated Materials Survey.</p>
+<table style="font-size:14px;border-collapse:collapse"><tr><td style="color:#5b6b73;padding:2px 12px 2px 0">Project</td><td><b>${escHtml(no)}</b></td></tr>
+<tr><td style="color:#5b6b73;padding:2px 12px 2px 0">Building</td><td>${escHtml(bld)}</td></tr>
+<tr><td style="color:#5b6b73;padding:2px 12px 2px 0">Survey date</td><td>${escHtml(sDate)}</td></tr>
+<tr><td style="color:#5b6b73;padding:2px 12px 2px 0">Submitted by</td><td>${escHtml(owner.full_name)}, ${escHtml(when)}</td></tr>
+<tr><td style="color:#5b6b73;padding:2px 12px 2px 0">Recorded</td><td>${rooms} rooms · ${samples} samples · ${photos} photos</td></tr></table>
+${link ? `<p><a href="${escHtml(link)}" style="display:inline-block;background:#00ADEF;color:#0F2A36;font-weight:700;padding:12px 18px;border-radius:10px;text-decoration:none">Open in Hive-Notes</a></p>` : ""}`);
+      const hName = `${no || "Project"} - ${bld} - Regulated Materials Survey ${sDate}.pdf`.replace(/[\\/:*?"<>|]/g, "-");
+      await sendMail({ to: [pm.email], cc, replyTo: owner.email, subject: `${bld} - ${no} - Regulated Materials Survey`, text: hText, html: hHtml, attachments: [{ filename: hName, content: pdf, type: "application/pdf" }] });
+    } else if (n.section === "notes") { // General Notes PDF
+      const loc = String(d.location ?? n.title ?? ""), gDate = String(d.date ?? "").slice(0, 10);
+      const pages = Array.isArray(d.photos) ? d.photos.length : 0;
+      const gText = `Please find attached the General Notes for ${loc} (${no}), ${gDate}.\n\nSubmitted by ${owner.full_name} on ${when}.${pages ? `\n${pages} page${pages > 1 ? "s" : ""} of handwritten notes in Attachment A.` : ""}${link ? `\n\nOpen in Hive-Notes (to mark it reviewed): ${link}` : ""}`;
+      const gHtml = htmlWrap(`${loc} – ${no} – General Notes`, `<p>Please find attached the General Notes.</p>
+<table style="font-size:14px;border-collapse:collapse"><tr><td style="color:#5b6b73;padding:2px 12px 2px 0">Project</td><td><b>${escHtml(no)}</b></td></tr>
+<tr><td style="color:#5b6b73;padding:2px 12px 2px 0">Location</td><td>${escHtml(loc)}</td></tr>
+<tr><td style="color:#5b6b73;padding:2px 12px 2px 0">Date</td><td>${escHtml(gDate)}</td></tr>
+<tr><td style="color:#5b6b73;padding:2px 12px 2px 0">Submitted by</td><td>${escHtml(owner.full_name)}, ${escHtml(when)}</td></tr>
+${pages ? `<tr><td style="color:#5b6b73;padding:2px 12px 2px 0">Handwritten pages</td><td>${pages}</td></tr>` : ""}</table>
+${link ? `<p><a href="${escHtml(link)}" style="display:inline-block;background:#00ADEF;color:#0F2A36;font-weight:700;padding:12px 18px;border-radius:10px;text-decoration:none">Open in Hive-Notes</a></p><p style="color:#5b6b73;font-size:13px">The PDF is attached. Open it in Hive-Notes to mark it reviewed.</p>` : "<p>The PDF is attached.</p>"}`);
+      const gName = `${no || "Project"} - ${gDate} - General Notes.pdf`.replace(/[\\/:*?"<>|]/g, "-");
+      await sendMail({ to: [pm.email], cc, replyTo: owner.email, subject: `${loc} - ${no} - General Notes`, text: gText, html: gHtml, attachments: [{ filename: gName, content: pdf, type: "application/pdf" }] });
+    } else if (isObs) { // Site Observation Report: the Word file made in the app
+      const loc = String(d.location ?? n.title ?? ""), obsDate = String(d.date ?? "").slice(0, 10);
+      const photos = Array.isArray(d.photos) ? d.photos.length : 0;
+      const oText = `Please find attached the Site Observation Report for ${loc} (${no}), ${obsDate}.\n\nSubmitted by ${owner.full_name} on ${when}.${photos ? `\n${photos} photographs in Attachment A.` : ""}${link ? `\n\nOpen in Hive-Notes (to mark it reviewed): ${link}` : ""}`;
+      const oHtml = htmlWrap(`${loc} – ${no} – Observation Report`, `<p>Please find attached the Site Observation Report.</p>
+<table style="font-size:14px;border-collapse:collapse"><tr><td style="color:#5b6b73;padding:2px 12px 2px 0">Project</td><td><b>${escHtml(no)}</b></td></tr>
+<tr><td style="color:#5b6b73;padding:2px 12px 2px 0">Location</td><td>${escHtml(loc)}</td></tr>
+<tr><td style="color:#5b6b73;padding:2px 12px 2px 0">Date</td><td>${escHtml(obsDate)}</td></tr>
+<tr><td style="color:#5b6b73;padding:2px 12px 2px 0">Submitted by</td><td>${escHtml(owner.full_name)}, ${escHtml(when)}</td></tr>
+${photos ? `<tr><td style="color:#5b6b73;padding:2px 12px 2px 0">Photos</td><td>${photos}</td></tr>` : ""}</table>
+${link ? `<p><a href="${escHtml(link)}" style="display:inline-block;background:#00ADEF;color:#0F2A36;font-weight:700;padding:12px 18px;border-radius:10px;text-decoration:none">Open in Hive-Notes</a></p><p style="color:#5b6b73;font-size:13px">The Word report is attached. Open it in Hive-Notes to mark it reviewed.</p>` : "<p>The Word report is attached.</p>"}`);
+      const oName = `${no || "Project"} - ${obsDate} - Observation Report.docx`.replace(/[\\/:*?"<>|]/g, "-");
+      await sendMail({ to: [pm.email], cc, replyTo: owner.email, subject: `${loc} - ${no} - Observation Report`, text: oText, html: oHtml, attachments: [{ filename: oName, content: pdf, type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" }] });
+    } else
+    await sendMail({ to: [pm.email], cc, replyTo: owner.email, subject: `${title} - ${no} - Safety Plan`, text, html, attachments: [{ filename, content: pdf, type: "application/pdf" }] });
     const emailed_at = new Date().toISOString();
     await admin.from("hn_notes").update({ emailed_at, email_error: null }).eq("id", n.id);
     return json({ ok: true, emailed_at });

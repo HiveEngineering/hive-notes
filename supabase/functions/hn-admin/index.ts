@@ -82,12 +82,17 @@ const cors = {
 };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 
-// Works with both the older service_role key and the newer secret keys (sb_secret_...).
+// Prefers the newer secret keys (sb_secret_...), then the older service_role key.
 function serviceKey(): string {
-  const legacy = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (legacy) return legacy;
-  try { const keys = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}"); return keys.default ?? Object.values(keys)[0] as string; } catch { return ""; }
+  try { const keys = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}"); const k = keys.default ?? Object.values(keys)[0]; if (k) return k as string; } catch { /* not set */ }
+  return Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 }
+function publicKey(): string {
+  try { const keys = JSON.parse(Deno.env.get("SUPABASE_PUBLISHABLE_KEYS") ?? "{}"); const k = keys.default ?? Object.values(keys)[0]; if (k) return k as string; } catch { /* not set */ }
+  return Deno.env.get("SUPABASE_ANON_KEY") ?? "";
+}
+// A client that acts as the signed-in person (row level security applies), like the app does.
+const asUser = (jwt: string) => createClient(Deno.env.get("SUPABASE_URL")!, publicKey(), { auth: { persistSession: false }, global: { headers: { Authorization: `Bearer ${jwt}` } } });
 
 // ---------- function ----------
 
@@ -111,8 +116,14 @@ Deno.serve(async (req) => {
     const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
     const { data: u, error: ue } = await admin.auth.getUser(jwt);
     if (ue || !u.user) return json({ error: "Not signed in" }, 401);
-    const { data: me } = await admin.from("hn_staff").select("id, role, active").eq("id", u.user.id).maybeSingle();
-    if (!me || me.role !== "admin" || !me.active) return json({ error: "Only Hive-Notes admins can do this" }, 403);
+    // read your own staff record the way the app does; fall back to the server key
+    let { data: me, error: meErr } = await asUser(jwt).from("hn_staff").select("id, username, role, active").eq("id", u.user.id).maybeSingle();
+    if (!me) { const r = await admin.from("hn_staff").select("id, username, role, active").eq("id", u.user.id).maybeSingle(); if (r.data) me = r.data; else meErr = r.error ?? meErr; }
+    if (!me) return json({ error: meErr ? `The server couldn’t read your staff record (${meErr.message}). Check the hn-admin function’s keys – see the setup guide.` : "Your sign-in has no Hive-Notes staff record" }, 403);
+    if (String(me.role).trim().toLowerCase() !== "admin") return json({ error: `Only Hive-Notes admins can do this – your account (${me.username}) is set to “${me.role}”` }, 403);
+    if (!me.active) return json({ error: "Your Hive-Notes account is not active" }, 403);
+    // the rest needs the server key: check it works now, so a key problem isn't mistaken for something else
+    { const { error: ke } = await admin.from("hn_staff").select("id").limit(1); if (ke) return json({ error: `The hn-admin function’s server key isn’t working (${ke.message}). In Supabase → Project Settings → API Keys, make sure a secret key exists, then redeploy hn-admin.` }, 500); }
 
     const body = await req.json();
     const appUrl: string = (Deno.env.get("APP_URL") || body.app_url || "").trim();
@@ -143,7 +154,7 @@ Deno.serve(async (req) => {
       }
       const { error: ie } = await admin.from("hn_staff").insert({ id: userId, ...st, invited_at: new Date().toISOString() });
       if (ie) { await admin.auth.admin.deleteUser(userId); return json({ error: ie.message }, 400); }
-      if (link) await inviteEmail(st, link, appUrl);
+      if (link) { try { await inviteEmail(st, link, appUrl); } catch (e) { return json({ ok: true, id: userId, mail_error: (e as Error).message, link, username: st.username }); } }
       return json({ ok: true, id: userId });
     }
 
@@ -157,7 +168,8 @@ Deno.serve(async (req) => {
       if (mailConfigured()) {
         const { data, error } = await admin.auth.admin.generateLink({ type: confirmed ? "recovery" : "invite", email: st.email, options: { redirectTo: appUrl } });
         if (error) return json({ error: error.message }, 400);
-        await inviteEmail(st, data.properties.action_link, appUrl, true);
+        await admin.from("hn_staff").update({ invited_at: new Date().toISOString() }).eq("id", st.id);
+        try { await inviteEmail(st, data.properties.action_link, appUrl, true); } catch (e) { return json({ ok: true, mail_error: (e as Error).message, link: data.properties.action_link, username: st.username }); }
       } else if (confirmed) {
         const { error } = await admin.auth.resetPasswordForEmail(st.email, { redirectTo: appUrl });
         if (error) return json({ error: error.message }, 400);
@@ -166,6 +178,14 @@ Deno.serve(async (req) => {
         if (error) return json({ error: error.message }, 400);
       }
       await admin.from("hn_staff").update({ invited_at: new Date().toISOString() }).eq("id", st.id);
+      return json({ ok: true });
+    }
+
+    if (body.action === "temp_password") {
+      const pw = String(body.password ?? "");
+      if (pw.length < 8) return json({ error: "The temporary password needs at least 8 characters" }, 400);
+      const { error } = await admin.auth.admin.updateUserById(st.id, { password: pw, email_confirm: true, user_metadata: { must_change_password: true } });
+      if (error) return json({ error: error.message }, 400);
       return json({ ok: true });
     }
 

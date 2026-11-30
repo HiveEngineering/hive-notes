@@ -1,4 +1,4 @@
--- Hive-Notes 0.1.0 – Supabase schema
+-- Hive-Notes 0.2.0 – Supabase schema
 -- Run once in the Supabase SQL editor (Project → SQL Editor → New query → paste → Run).
 -- Safe to run again: it only creates what is missing and replaces functions and policies.
 
@@ -181,6 +181,10 @@ grant select, update on public.hn_staff to authenticated;
 grant execute on function public.hn_login_email(text) to anon, authenticated;
 grant execute on function public.hn_touch(), public.hn_claim_first_admin(text, text), public.hn_role(), public.hn_is_admin(), public.hn_is_staff() to authenticated;
 revoke execute on function public.hn_claim_first_admin(text, text) from anon;
+-- the server functions (hn-admin, hn-submit) use the service role
+grant usage on schema public to service_role;
+grant select, insert, update, delete on public.hn_staff, public.hn_config, public.hn_notes to service_role;
+grant execute on function public.hn_login_email(text), public.hn_touch(), public.hn_claim_first_admin(text, text), public.hn_role(), public.hn_is_admin(), public.hn_is_staff() to service_role;
 
 -- ---------------------------------------------------------------- PDF storage (private bucket)
 insert into storage.buckets (id, name, public) values ('hn-pdfs', 'hn-pdfs', false) on conflict (id) do nothing;
@@ -190,9 +194,50 @@ create policy hn_pdf_write on storage.objects for insert to authenticated
   with check (bucket_id = 'hn-pdfs' and (storage.foldername(name))[1] = auth.uid()::text and public.hn_is_staff());
 drop policy if exists hn_pdf_update on storage.objects;
 create policy hn_pdf_update on storage.objects for update to authenticated
-  using (bucket_id = 'hn-pdfs' and (storage.foldername(name))[1] = auth.uid()::text);
+  using (bucket_id = 'hn-pdfs' and (storage.foldername(name))[1] = auth.uid()::text)
+  with check (bucket_id = 'hn-pdfs' and (storage.foldername(name))[1] = auth.uid()::text);
 drop policy if exists hn_pdf_read on storage.objects;
 create policy hn_pdf_read on storage.objects for select to authenticated
-  using (bucket_id = 'hn-pdfs' and exists (
-    select 1 from public.hn_notes n where n.pdf_path = storage.objects.name
-      and (n.owner = auth.uid() or n.pm = auth.uid() or public.hn_is_admin())));
+  using (bucket_id = 'hn-pdfs' and (
+    (storage.foldername(name))[1] = auth.uid()::text
+    or exists (select 1 from public.hn_notes n where n.pdf_path = storage.objects.name
+      and (n.owner = auth.uid() or n.pm = auth.uid() or public.hn_is_admin()))));
+
+-- ---------------------------------------------------------------- SOP / SWP files (0.2.0)
+-- Private bucket: every active staff member can read; only admins can upload, replace or delete.
+insert into storage.buckets (id, name, public) values ('hn-docs', 'hn-docs', false) on conflict (id) do nothing;
+
+drop policy if exists hn_docs_read on storage.objects;
+create policy hn_docs_read on storage.objects for select to authenticated
+  using (bucket_id = 'hn-docs' and public.hn_is_staff());
+drop policy if exists hn_docs_insert on storage.objects;
+create policy hn_docs_insert on storage.objects for insert to authenticated
+  with check (bucket_id = 'hn-docs' and public.hn_is_admin());
+drop policy if exists hn_docs_update on storage.objects;
+create policy hn_docs_update on storage.objects for update to authenticated
+  using (bucket_id = 'hn-docs' and public.hn_is_admin()) with check (bucket_id = 'hn-docs' and public.hn_is_admin());
+drop policy if exists hn_docs_delete on storage.objects;
+create policy hn_docs_delete on storage.objects for delete to authenticated
+  using (bucket_id = 'hn-docs' and public.hn_is_admin());
+
+-- ---------------------------------------------------------------- Observation Report photos (0.4.0)
+-- Whoever can open the report (the owner, its project manager, admins) can view its photos;
+-- only the owner can add, replace or remove them. Safe to run more than once.
+insert into storage.buckets (id, name, public) values ('hn-photos', 'hn-photos', false) on conflict (id) do nothing;
+
+drop policy if exists hn_photos_read on storage.objects;
+create policy hn_photos_read on storage.objects for select to authenticated
+  using (bucket_id = 'hn-photos' and (
+    (storage.foldername(name))[1] = auth.uid()::text
+    or exists (select 1 from public.hn_notes n where n.id::text = (storage.foldername(name))[2]
+      and (n.owner = auth.uid() or n.pm = auth.uid() or public.hn_is_admin()))));
+drop policy if exists hn_photos_insert on storage.objects;
+create policy hn_photos_insert on storage.objects for insert to authenticated
+  with check (bucket_id = 'hn-photos' and (storage.foldername(name))[1] = auth.uid()::text and public.hn_is_staff());
+drop policy if exists hn_photos_update on storage.objects;
+create policy hn_photos_update on storage.objects for update to authenticated
+  using (bucket_id = 'hn-photos' and (storage.foldername(name))[1] = auth.uid()::text)
+  with check (bucket_id = 'hn-photos' and (storage.foldername(name))[1] = auth.uid()::text);
+drop policy if exists hn_photos_delete on storage.objects;
+create policy hn_photos_delete on storage.objects for delete to authenticated
+  using (bucket_id = 'hn-photos' and ((storage.foldername(name))[1] = auth.uid()::text or public.hn_is_admin()));
