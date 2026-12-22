@@ -118,6 +118,7 @@ input:disabled,textarea:disabled,select:disabled{opacity:.85;background:transpar
 .gnpaper{position:relative;flex:0 0 auto;width:min(40vw,190px);padding:6px;background:#fff;border:1px solid var(--line);border-radius:4px;box-shadow:0 2px 6px rgba(0,0,0,.12)}.gnpaper canvas{display:block;width:100%;height:auto}
 .gnpaper .n{position:absolute;left:-8px;top:-8px;background:var(--blue);color:var(--navy);font-weight:700;border-radius:99px;min-width:24px;text-align:center;padding:1px 6px;font-size:13px}
 .gnwarn{color:#9a5b00;font-weight:700}
+.hzcoc{border-left:4px solid var(--blue)}
 @media (max-width:560px){.gnpage{flex-direction:column;align-items:stretch}.gnpaper{width:68%;align-self:center}}
 .hzgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin:12px 0}
 .hzsq{position:relative;aspect-ratio:1/1;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;gap:4px;text-align:left;padding:14px;border-radius:16px;border:1px solid var(--line);background:var(--card);color:inherit;font:inherit;cursor:pointer;overflow:hidden}
@@ -159,6 +160,10 @@ input:disabled,textarea:disabled,select:disabled{opacity:.85;background:transpar
 #plsvg.lift .plroom.on,#plsvg.lift .plfeat.on{filter:drop-shadow(0 5px 7px rgba(0,0,0,.32))}#plsvg.lift{cursor:grabbing}
 #plsvg .plfeat{fill:light-dark(#eef1f2,rgba(255,255,255,.07));stroke:var(--muted);stroke-width:1.5;stroke-dasharray:5 3}#plsvg .plfeat.on{stroke:var(--blue);stroke-width:2.5}
 #plsvg .plfeatt{fill:var(--muted);text-anchor:middle;pointer-events:none;font-weight:600}.plfq{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}.plfq .btn.on{background:var(--blue);border-color:var(--blue);color:#fff}
+#pldrop{position:absolute;inset:6px;z-index:6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:3px dashed var(--blue);border-radius:12px;background:rgba(0,173,239,.12);color:var(--navy);font-size:18px;pointer-events:none}#pldrop[hidden]{display:none}#pldrop span{font-size:14px}
+#plsvg .plbgsel{fill:none;stroke:var(--blue);stroke-width:2;stroke-dasharray:8 5}#plsvg .plbgwait{fill:rgba(0,0,0,.04);stroke:var(--line);stroke-dasharray:4 4}
+#plsvg .plcal{fill:rgba(230,80,30,.25);stroke:#e6501e;stroke-width:2}#plsvg .plcalx{stroke:#e6501e;stroke-width:1.5}#plsvg .plcalln{stroke:#e6501e;stroke-width:2;stroke-dasharray:6 4}
+.plpages{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;max-height:60vh;overflow:auto}.plpg{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--card);cursor:pointer;color:var(--ink)}.plpg:hover{border-color:var(--blue)}.plpg canvas{max-width:100%;height:auto;box-shadow:0 1px 4px rgba(0,0,0,.2);background:#fff}
 #plhint{position:absolute;right:10px;bottom:8px;font-size:12px;color:var(--muted);background:var(--card);padding:2px 8px;border-radius:8px;pointer-events:none;max-width:70%;text-align:right}
 .plsamples{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.plsamp{border:1px solid var(--line);border-radius:10px;padding:4px 8px;font-size:13px;display:inline-flex;gap:6px;align-items:center}.plsamp.done{border-color:var(--blue);background:var(--light)}
 .hzds{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px}
@@ -261,7 +266,7 @@ details>summary{cursor:pointer;font-weight:600;min-height:36px;display:flex;alig
 <script>
 {
 'use strict';
-const VERSION = '0.6.1';
+const VERSION = '0.6.2';
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -468,6 +473,13 @@ const Live = {
       const path = `${n.owner}/${n.id}/${p.id}.jpg`;
       const {error} = await this.sb.storage.from('hn-photos').upload(path, b, {upsert: true, contentType: 'image/jpeg'});
       if (error) throw new Error('Photo upload failed: ' + error.message);
+      p.path = path;
+    }
+    for (const f of ((n.data.plan || {}).floors || [])) { // imported floor plans (HazMat)
+      const p = f.bg; if (!p || p.path) continue; const b = await DB.get(phKey(p.id)); if (!b) continue;
+      const path = `${n.owner}/${n.id}/plan-${p.id}.${b.type === 'image/png' ? 'png' : 'jpg'}`;
+      const {error} = await this.sb.storage.from('hn-photos').upload(path, b, {upsert: true, contentType: b.type || 'image/jpeg'});
+      if (error) throw new Error('Floor plan upload failed: ' + error.message);
       p.path = path;
     }
   },
@@ -1611,7 +1623,7 @@ const HZ_T = [
   {k: 'acm_duct', sub: 'asbestos', t: 'ACM - Ducting', code: 'A', cols: HZ_ACM, notes: [['Suspect duct', 'Parging'], ['Non suspect duct', 'Fibreglass, Vinyl Flex Duct, Uninsulated']]},
   {k: 'acm_other', sub: 'asbestos', t: 'ACM - Other/Exterior', code: 'A', cols: HZ_ACM, notes: [['Other suspect', 'Mastic, Firestop, Caulking, Gasket, Galbestos, Roofing, Siding, Vermiculite, Fire Door, Tar Paper, Light Fixture Heat Shield']]},
   {k: 'acm_dust', sub: 'asbestos', t: 'ACM - Settled Dust/Wipe Sample', code: 'A', cols: [['sid', 'Sample ID', 1.1, 'sid'], ['area', 'Sample Area (cm²)', 1], ['qty', 'Quantity', 0.8], ['unit', 'Units', 0.7], ['desc', 'Description/Comments', 3]]},
-  {k: 'lead_paint', sub: 'paint', t: 'Lead Paint', code: 'P', cols: [['sid', 'Sample ID', 1.1, 'sid'], ['loc', 'Location', 2.4], ['qty', 'Quantity', 1], ['colour', 'Colour', 1.2]]},
+  {k: 'lead_paint', sub: 'paint', t: 'Lead Paint', code: 'P', cols: [['sid', 'Sample ID', 1.1, 'sid'], ['loc', 'Location', 2], ['sub', 'Substrate', 1.4], ['qty', 'Quantity', 0.9], ['colour', 'Colour', 1.1]]},
   {k: 'lead_swab', sub: 'lead', g: 'Lead swabs', t: 'Lead Swab', code: 'LS', cols: [['sid', 'Sample ID', 1.1, 'sid'], ['loc', 'Location & Description', 3.4], ['res', 'Result', 1, 'sel', ['', 'Presence', 'Absence']]]},
   {k: 'lead_equip', sub: 'lead', g: 'Lead equipment / items', t: 'Lead Equipment', cols: [['item', 'Item', 1.6], ['desc', 'Description', 3], ['count', 'Count', 0.7]]},
   {k: 'merc', sub: 'mercury', t: 'Mercury', cols: [['type', 'Type', 1.4, 'sel', ['Thermostats', 'Fluorescent Bulbs', 'Bulk Mercury']], ['desc', 'Description', 3], ['count', 'Count', 0.7]]},
@@ -1704,10 +1716,11 @@ function hzHub(n, ed) {
   const d = n.data, pr = ed ? hzProblems(n) : [];
   return `<div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Project</h2><button type="button" class="btn sm" data-hzgo="info">${ed ? 'Edit' : 'View'} project info</button></div>
    <p class="small" style="margin:6px 0 0"><b>${esc(d.buildingName || '—')}</b> · ${esc(d.projectNo || 'no project #')} · ${esc(fmtD(d.date))} · Surveyor(s): ${esc(d.surveyors || '—')}${staffById(n.pm) ? ' · PM ' + esc(staffById(n.pm).full_name) : ''}</p>
-   <p class="small muted" style="margin:4px 0 0">${(d.rooms || []).length} room${(d.rooms || []).length === 1 ? '' : 's'} · ${hzSamples(d)} samples · ${(d.photos || []).length} photos</p></div>
+   <p class="small muted" style="margin:4px 0 0">${(d.rooms || []).length} room${(d.rooms || []).length === 1 ? '' : 's'} · ${hzSamples(d)} samples · ${(d.photos || []).length} photos</p>
+   <div class="row" style="gap:6px;margin-top:8px"><button type="button" class="btn sm" data-act="hzhazdata" ${hzSamples(d) ? '' : 'disabled'}>⇪ Export for HazData</button></div></div>
   <div class="hzgrid">
    <button type="button" class="hzsq bld" data-hzgo="building">${HZ_ICON.building}<b>Building information</b><span class="muted small">Construction, structure, heating, tanks</span></button>
-   <button type="button" class="hzsq bld" data-hzgo="plan">${HZ_ICON.plan}<b>Floor plan</b><span class="muted small">${(() => { const fl = ((d.plan || {}).floors || []).filter(f => f.rooms.length); return fl.length ? fl.map(f => `${esc(f.name)}: ${f.rooms.length} room${f.rooms.length > 1 ? 's' : ''}`).join(' · ') : 'Sketch rooms, doors, windows and sample locations'; })()}</span></button>
+   <button type="button" class="hzsq bld" data-hzgo="plan">${HZ_ICON.plan}<b>Floor plan</b><span class="muted small">${(() => { const fl = ((d.plan || {}).floors || []).filter(f => f.rooms.length || f.bg); return fl.length ? fl.map(f => `${esc(f.name)}: ${f.rooms.length ? `${f.rooms.length} room${f.rooms.length > 1 ? 's' : ''}` : ''}${f.bg ? (f.rooms.length ? ' + ' : '') + 'imported plan' : ''}`).join(' · ') : 'Sketch rooms, doors, windows and sample locations'; })()}</span></button>
    ${HZ_SUBS.map(([k, l, h, col]) => { const cnt = hzSubCount(d, k); return `<button type="button" class="hzsq" data-hzgo="${k}" style="--acc:${col}"><span class="hzbar"></span><b>${esc(l)}</b><span class="muted small">${esc(h)}</span>${cnt ? `<span class="chip submitted">${cnt}</span>` : ''}</button>`; }).join('')}
   </div>
   ${(d.rooms || []).length ? `<div class="card"><h2 style="margin-top:0">Rooms</h2><div class="tablewrap"><table class="ed"><thead><tr><th>Room #/Description</th>${HZ_SUBS.map(s => `<th>${esc(s[1].split(' ')[0])}</th>`).join('')}<th>Photos</th></tr></thead><tbody>
@@ -1773,7 +1786,7 @@ function hzSubPage(n, ed, [k, l, h]) {
       <label class="f" style="margin-top:8px">Notes<input type="text" data-hzri="dsNote" value="${esc(ri.dsNote || '')}" placeholder="Where seen, quantities…"></label></div>`;
   }
   return `<div class="hztabs" role="tablist">${HZ_SUBS.map(([sk, sl]) => { const c = hzSubCount(d, sk, room); return `<button type="button" class="${sk === k ? 'on' : ''}" data-hzgo="${sk}">${esc(sl.replace(' – Bulk', ''))}${c ? ` <span class="n">${c}</span>` : ''}</button>`; }).join('')}</div>
-   <h2 style="margin:6px 0 2px">${esc(l)}</h2><p class="muted small" style="margin:0 0 8px">${esc(h)}</p>${hzRoomBar(n, ed)}${body}
+   <h2 style="margin:6px 0 2px">${esc(l)}</h2><p class="muted small" style="margin:0 0 8px">${esc(h)}</p>${k === 'asbestos' || k === 'paint' ? hzCocCard(n, k) : ''}${hzRoomBar(n, ed)}${body}
    <div class="row" style="justify-content:space-between"><button type="button" class="btn" data-hzgo="hub">← All substances</button>${(() => { const i = HZ_SUBS.findIndex(s => s[0] === k), nx = HZ_SUBS[i + 1]; return nx ? `<button type="button" class="btn pri" data-hzgo="${nx[0]}">Next: ${esc(nx[1])} →</button>` : `<button type="button" class="btn pri" data-hzgo="send">Review &amp; send →</button>`; })()}</div>`;
 }
 function hzSend(n, ed) {
@@ -1781,7 +1794,8 @@ function hzSend(n, ed) {
   return `<div class="grid2"><div class="card"><h2 style="margin-top:0">${ed ? 'Before you send' : 'Summary'}</h2>
     ${ed ? (pr.length ? `<ul class="check">${pr.map(([g, m]) => `<li class="no">✕ ${esc(m)} <button type="button" class="btn sm" data-hzgo="${g}">Fix</button></li>`).join('')}</ul>` : '<p style="color:#3c7d16;font-weight:700">✓ Ready to send.</p>') : ''}
     <p class="small">${d.rooms.length} rooms · ${hzSamples(d)} samples · ${d.photos.length} photos</p>
-    <button type="button" class="btn" data-act="hzpdf" data-keep>${ed ? 'Preview PDF' : 'Download PDF'}</button></div>
+    <div class="row" style="gap:6px"><button type="button" class="btn" data-act="hzpdf" data-keep>${ed ? 'Preview PDF' : 'Download PDF'}</button><button type="button" class="btn" data-act="hzhazdata" data-keep>⇪ Export for HazData</button></div>
+    <p class="small muted" style="margin:6px 0 0">The HazData file opens in HazData as a new project with the asbestos, paint and settled-dust samples and their photos, ready for the lab results.</p></div>
    <div class="card"><h2 style="margin-top:0">Send to</h2><p><b>${pm ? esc(pm.full_name) : 'No project manager chosen'}</b>${pm ? `<br><span class="muted">${esc(pm.email)}</span>` : ''}</p>
     ${list.length ? `<p class="small"><b>Also sent to:</b> ${list.map(esc).join(', ')}</p>` : ''}
     <p class="muted small">The PDF (one data sheet per room, building information and the photo log) is emailed to the PM, with a copy to you${list.length ? ' and the HazMat email list' : ''}. Offline, it waits on this device and sends itself later.</p></div></div>
@@ -1843,7 +1857,7 @@ async function hzPdf(n) {
     const y = sheetHead(empty.length ? 'Rooms with no regulated materials recorded' : '—');
     table('Rooms surveyed – no regulated materials recorded', [['n', 'Room #/Description', 1]], empty.map(r => [r.name]), y, {none: 'No rooms recorded.'});
   }
-  plPdf(doc, d, head, M, W, H, navy); // floor plans, to scale
+  plPdf(doc, d, head, M, W, H, navy, await plPdfImages(d)); // floor plans, to scale
   // building information
   const b = d.building || {};
   doc.addPage(); head();
@@ -1933,9 +1947,97 @@ async function hzClick(act, a, i) {
     case 'hztankadd': d.building.tanks = d.building.tanks || []; d.building.tanks.push({}); touch(); render(); return true;
     case 'hztankdel': d.building.tanks.splice(i, 1); touch(); render(); return true;
     case 'hzpdf': hzPdfAction(P); return true;
+    case 'hzcoc': hzCocExport(P, a.dataset.w, a.dataset.fmt); return true;
+    case 'hzhazdata': hzHazDataExport(P); return true;
     case 'hzsubmit': submitHaz(); return true;
   }
   return false;
+}
+
+/* ---------- HazMat exports: HazData project file, and sample lists for the chain of custody ---------- */
+const hzSort = (a, b) => String(a.sid || '').localeCompare(String(b.sid || ''), undefined, {numeric: true, sensitivity: 'base'});
+const HZ_COC = { // which tables go in each sample list; substrate = what was sampled
+  asb: {title: 'Asbestos', tables: ['acm_floor', 'acm_wall', 'acm_ceil', 'acm_pipe', 'acm_duct', 'acm_other', 'acm_dust'], sub: (it, k) => k === 'acm_dust' ? ['Settled dust (wipe)', it.area ? it.area + ' cm²' : '', it.desc].filter(Boolean).join(' – ') : it.desc, loc: () => ''},
+  paint: {title: 'Paint', tables: ['lead_paint'], sub: it => it.sub, loc: it => it.loc}
+};
+function hzCocRows(d, which) {
+  const c = HZ_COC[which];
+  return c.tables.flatMap(k => hzItems(d, k).map(it => [it, k])).filter(([it]) => (it.sid || '').trim()).sort(([a], [b]) => hzSort(a, b))
+    .map(([it, k]) => ({sid: it.sid.trim(), loc: [hzRoomName(d, it.room), (c.loc(it) || '').trim()].filter(Boolean).join(' – '), sub: (c.sub(it, k) || '').trim()}));
+}
+function hzCocCard(n, k) {
+  const which = k === 'asbestos' ? 'asb' : 'paint', rows = hzCocRows(n.data, which), miss = rows.filter(r => !r.sub).length;
+  return `<div class="card hzcoc"><div class="row" style="justify-content:space-between;align-items:center;gap:8px"><div><h3 style="margin:0">Sample list for the chain of custody</h3>
+   <p class="small muted" style="margin:2px 0 0">${rows.length ? `${rows.length} ${HZ_COC[which].title.toLowerCase()} sample${rows.length > 1 ? 's' : ''}, all rooms: Sample ID, Location, Substrate.` : 'No samples with a Sample ID yet.'}${miss ? ` <span class="gnwarn">${miss} without a ${which === 'asb' ? 'description' : 'substrate'}.</span>` : ''}</p></div>
+   <div class="row" style="gap:6px"><button type="button" class="btn sm pri" data-act="hzcoc" data-w="${which}" data-fmt="pdf" ${rows.length ? '' : 'disabled'}>PDF</button><button type="button" class="btn sm" data-act="hzcoc" data-w="${which}" data-fmt="csv" ${rows.length ? '' : 'disabled'}>Excel (CSV)</button></div></div></div>`;
+}
+const hzFileBase = d => `${(d.projectNo || 'Survey').trim()}${d.buildingName ? ' - ' + d.buildingName.trim() : ''}`.replace(/[\\/:*?"<>|]+/g, '-');
+async function hzCocExport(n, which, fmt) {
+  const d = n.data, c = HZ_COC[which], rows = hzCocRows(d, which); if (!rows.length) { toast('No samples with a Sample ID yet.'); return; }
+  const name = `${hzFileBase(d)} - ${c.title} sample list`;
+  if (fmt === 'csv') {
+    const q = v => /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+    const lines = [['Sample ID', 'Location', 'Substrate'], ...rows.map(r => [r.sid, r.loc, r.sub])].map(r => r.map(v => q(String(v || ''))).join(','));
+    saveFile(new Blob(['\ufeff' + lines.join('\r\n') + '\r\n'], {type: 'text/csv;charset=utf-8'}), name + '.csv'); return;
+  }
+  const {jsPDF} = window.jspdf, doc = new jsPDF({unit: 'pt', format: 'letter', compress: true}), W = 612, M = 48, navy = [15, 42, 54];
+  const tx = s => String(s == null ? '' : s).replace(/m²/g, 'sq. m').replace(/[^\u0000-\u00ff\u2013\u2014\u2018\u2019\u201c\u201d\u2022]/g, '?');
+  const head = () => { doc.addImage(HIVE_LOGO_PNG, 'PNG', W - M - 76, 30, 76, 50, 'cocl'); doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.setTextColor(...navy); doc.text(`${c.title.toUpperCase()} SAMPLE LIST`, M, 52);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(90, 105, 112); doc.text('For the sample chain of custody', M, 66); };
+  head();
+  doc.autoTable({startY: 96, margin: {left: M, right: M}, theme: 'plain', styles: {fontSize: 9.5, cellPadding: 2, textColor: navy},
+    body: [['Project #:', tx(d.projectNo), 'Date sampled:', tx(fmtD(d.date))], ['Building / site:', tx(d.buildingName), 'Sampled by:', tx(d.surveyors)]],
+    columnStyles: {0: {fontStyle: 'bold', cellWidth: 92}, 2: {fontStyle: 'bold', cellWidth: 82}}});
+  doc.autoTable({startY: doc.lastAutoTable.finalY + 12, margin: {left: M, right: M, top: 96, bottom: 54}, theme: 'grid',
+    head: [['#', 'Sample ID', 'Location', 'Substrate']], body: rows.map((r, i) => [i + 1, tx(r.sid), tx(r.loc), tx(r.sub)]),
+    styles: {fontSize: 9.5, cellPadding: 4, textColor: navy, lineColor: [170, 190, 200], valign: 'middle'}, headStyles: {fillColor: [0, 173, 239], textColor: [255, 255, 255], fontStyle: 'bold'},
+    alternateRowStyles: {fillColor: [244, 250, 253]}, columnStyles: {0: {cellWidth: 28, halign: 'center', textColor: [120, 130, 136]}, 1: {cellWidth: 96, fontStyle: 'bold'}, 2: {cellWidth: 190}},
+    didDrawPage: h => { if (h.pageNumber > 1) head(); }});
+  const y = doc.lastAutoTable.finalY + 16; doc.setFontSize(9); doc.setTextColor(...navy); doc.setFont('helvetica', 'bold'); doc.text(`${rows.length} sample${rows.length > 1 ? 's' : ''}`, M, Math.min(y, 760));
+  const pages = doc.getNumberOfPages();
+  for (let p = 1; p <= pages; p++) { doc.setPage(p); doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(120, 130, 136); doc.text(tx(`${d.projectNo || ''} · ${d.buildingName || ''}`), M, 772); doc.text(`Page ${p} of ${pages}`, W - M, 772, {align: 'right'}); }
+  saveFile(doc.output('blob'), name + '.pdf');
+}
+
+/* HazData project file (.hazdata.json): opens in HazData as a new project, with the samples and their photos ready for the lab results */
+async function hzHazDataExport(n) {
+  const d = n.data, now = new Date().toISOString(), uidH = () => (crypto.randomUUID ? crypto.randomUUID() : uid());
+  const word = (v, m) => m[String(v || '').toUpperCase()] || '';
+  const asb = [], pb = [], wipe = [], photos = {}; let nPh = 0, missing = 0;
+  const thumb = img => { const k = Math.min(1, 260 / Math.max(img.width, img.height)), cv = document.createElement('canvas'); cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+    const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(img, 0, 0, cv.width, cv.height); return cv.toDataURL('image/jpeg', 0.72); };
+  const photosOf = async it => {
+    const out = [];
+    for (const p of (d.photos || []).filter(x => x.ref === it.id)) {
+      const b = await photoBlob(p); if (!b) { missing++; continue; }
+      try { const img = await gnImage(b), id = uidH(); photos[id] = await blobToDataUrl(b); out.push({id, th: thumb(img), w: img.width, h: img.height, name: `${it.sid || 'photo'}.jpg`, cap: p.caption || ''}); nPh++; } catch (e) { missing++; }
+    }
+    return out;
+  };
+  const roomOf = it => hzRoomName(d, it.room);
+  for (const t of HZ_T.filter(t => t.sub === 'asbestos' && t.k !== 'acm_dust')) for (const it of hzItems(d, t.k).filter(x => (x.sid || '').trim())) {
+    const sid = it.sid.trim();
+    asb.push({id: uidH(), sid, labSid: sid, loc: roomOf(it), friab: word(it.fri, {Y: 'Friable', N: 'Non-friable'}), access: word(it.acc, {H: 'High', M: 'Moderate', L: 'Low'}), cond: word(it.cond, {G: 'Good', M: 'Moderate', P: 'Poor'}), risk: '',
+      layers: [{id: uidH(), name: (it.desc || '').trim() || t.t.replace('ACM - ', ''), labSid: sid, labNo: '', color: '', tests: [], res: [{id: uidH(), test: '', type: '', conc: ''}]}],
+      photos: await photosOf(it), note: [it.qty ? `Quantity: ${it.qty}${it.unit ? ' ' + it.unit : ''}` : '', t.t].filter(Boolean).join(' · ')});
+  }
+  for (const it of hzItems(d, 'lead_paint').filter(x => (x.sid || '').trim())) {
+    const sid = it.sid.trim();
+    pb.push({id: uidH(), sid, labSid: sid, loc: [roomOf(it), (it.loc || '').trim(), (it.sub || '').trim()].filter(Boolean).join(' – '), colour: (it.colour || '').trim(), friab: '', access: '', cond: '', risk: '',
+      pb: '', pbL: '', pbLm: '', hg: '', hgL: '', hgLm: '', date: d.date || '', photos: await photosOf(it), note: it.qty ? `Quantity: ${it.qty}` : ''});
+  }
+  for (const it of hzItems(d, 'acm_dust').filter(x => (x.sid || '').trim())) {
+    const sid = it.sid.trim();
+    wipe.push({id: uidH(), sid, labSid: sid, loc: [roomOf(it), (it.desc || '').trim()].filter(Boolean).join(' – '), matrix: 'Settled Dust', type: '', conc: '', friab: '', access: '', cond: '', risk: '', photos: await photosOf(it), note: it.area ? `Sample area: ${it.area} cm²` : ''});
+  }
+  if (!asb.length && !pb.length && !wipe.length) { toast('There are no asbestos, paint or settled-dust samples with a Sample ID to export.', 6000); return; }
+  [asb, pb, wipe].forEach(l => l.sort(hzSort));
+  const project = {id: uidH(), app: 'hazdata', ver: 'from Hive-Notes ' + VERSION, name: (d.buildingName || 'HazMat survey').trim(), number: (d.projectNo || '').trim(), client: '', site: (d.buildingName || '').trim(),
+    by: (d.surveyors || '').trim(), date: d.date || today(), created: now, updated: now, notes: {asb: null, pb: null, wipe: null}, asb, pb, wipe, reports: [], plans: [], rev: 1,
+    source: {app: 'Hive-Notes', note: n.id, exported: now}};
+  saveFile(new Blob([JSON.stringify({app: 'hazdata', saved: now, project, photos})], {type: 'application/json'}), `${hzFileBase(d)}.hazdata.json`);
+  const other = ['lead_swab', 'pcb_bulk', 'soot', 'mould'].reduce((a, k) => a + hzItems(d, k).filter(x => (x.sid || '').trim()).length, 0);
+  toast(`HazData file saved: ${asb.length} asbestos, ${pb.length} paint${wipe.length ? `, ${wipe.length} wipe` : ''} sample${asb.length + pb.length + wipe.length === 1 ? '' : 's'}, ${nPh} photo${nPh === 1 ? '' : 's'}.${missing ? ` ${missing} photo${missing > 1 ? 's' : ''} weren’t on this device and were left out.` : ''}${other ? ` ${other} other sample${other > 1 ? 's (lead swab, PCB, soot, mould) aren’t' : ' (lead swab, PCB, soot or mould) isn’t'} used by HazData.` : ''}`, 9000);
 }
 
 /* ================= FLOOR PLAN SKETCH (HazMat surveys) =================
@@ -2008,9 +2110,10 @@ function hzPlanPage(n, ed) {
   <div class="plbar">
    <select id="plfloor" data-keep aria-label="Floor">${pl.floors.map(x => `<option value="${esc(x.id)}" ${x.id === f.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>
    ${ed ? `<button type="button" class="btn sm" data-pl="floor+">+ Floor</button><button type="button" class="btn sm" data-pl="floorren">Rename</button><span class="sep"></span>
-   <button type="button" class="btn sm pri" data-pl="room+">+ Room</button><button type="button" class="btn sm" data-pl="undo" ${PL.undo.length ? '' : 'disabled'}>↶ Undo</button>` : ''}
+   <button type="button" class="btn sm pri" data-pl="room+">+ Room</button><button type="button" class="btn sm" data-pl="undo" ${PL.undo.length ? '' : 'disabled'}>↶ Undo</button><span class="sep"></span>
+   <label class="btn sm" title="Put a PDF, a CAD drawing (DXF) or a picture of the floor plan behind the sketch">📄 Import plan<input type="file" accept=".pdf,.dxf,.dwg,image/*,application/pdf" data-plimport hidden></label>${f.bg ? '<button type="button" class="btn sm" data-pl="bgsel">Plan settings</button>' : ''}` : ''}
    <span class="grow"></span><button type="button" class="btn sm" data-pl="zoom-" aria-label="Zoom out">−</button><button type="button" class="btn sm" data-pl="zoom+" aria-label="Zoom in">+</button><button type="button" class="btn sm" data-pl="fit">Fit</button></div>
-  <div id="plwrap"><svg id="plsvg" xmlns="http://www.w3.org/2000/svg"></svg><div id="plmenu" hidden></div><div id="plring" hidden></div><div id="plhint"></div></div>
+  <div id="plwrap"><svg id="plsvg" xmlns="http://www.w3.org/2000/svg"></svg><div id="plmenu" hidden></div><div id="plring" hidden></div><div id="plhint"></div><div id="pldrop" hidden><b>Drop the floor plan here</b><span>PDF, CAD drawing (DXF) or picture</span></div></div>
   <div id="plpanel" class="card"></div>`;
 }
 function plInit(ed) {
@@ -2024,8 +2127,9 @@ function plInit(ed) {
     if (PL.ptrs.size === 2) { plHoldEnd(PL.drag); const [a, b] = [...PL.ptrs.values()]; PL.drag = {k: 'pinch', d0: Math.hypot(a.sx - b.sx, a.sy - b.sy), s0: PL.s, ox0: PL.ox, oy0: PL.oy, mx: (a.sx + b.sx) / 2, my: (a.sy + b.sy) / 2}; return; }
     const w = world(p), f = plFloor(P.data), hit = plHit(w, f), tol = 14 / PL.s;
     PL.drag = {k: 'pan', p0: p, ox0: PL.ox, oy0: PL.oy, moved: false, hit, w0: w};
-    if (!ed) return;
+    if (!ed || PL.cal) return;
     const g = PL.drag, sel = PL.sel || {};
+    if (hit.t === 'bg' && sel.t === 'bg' && f.bg && !f.bg.lock) { plPush(); Object.assign(g, {k: 'bg', b: f.bg, x0: f.bg.x, y0: f.bg.y, fol: plBgFollowers(f).map(m => ({m, x0: m.x, y0: m.y}))}); return; }
     if (hit.t === 'handle') { plPush(); const r = (hit.k === 'feat' ? plFeats(f) : f.rooms).find(x => x.id === hit.id); Object.assign(g, {k: 'resize', r, min: hit.k === 'feat' ? 0.1 : 0.5, w0: r.w, h0: r.h}); return; }
     if (hit.t === 'mark' && sel.id === hit.id) { plPush(); const m = f.marks.find(x => x.id === hit.id); Object.assign(g, {k: 'mark', m, x0: m.x, y0: m.y}); return; }
     if (hit.t === 'open' && sel.id === hit.id) { plPush(); const o = f.open.find(x => x.id === hit.id); Object.assign(g, {k: 'open', o, pos0: o.pos}); return; }
@@ -2044,6 +2148,7 @@ function plInit(ed) {
     else if (g.k === 'move') { const sn = plSnapMove(g.anchor, plR(g.ax0 + mx), plR(g.ay0 + my), f, g.excl), ddx = sn.x - g.ax0, ddy = sn.y - g.ay0; g.items.forEach(it => { it.o.x = plR(it.x0 + ddx); it.o.y = plR(it.y0 + ddy); }); }
     else if (g.k === 'resize') { g.r.w = Math.max(g.min, plR(g.w0 + mx)); g.r.h = Math.max(g.min, plR(g.h0 + my)); f.open.filter(o => o.rid === g.r.id).forEach(o => { o.pos = Math.min(Math.max(o.width / 2, o.pos), plWallLen(g.r, o.side) - o.width / 2); }); }
     else if (g.k === 'mark') { g.m.x = plR(g.x0 + mx); g.m.y = plR(g.y0 + my); }
+    else if (g.k === 'bg') { g.b.x = +(g.x0 + mx).toFixed(3); g.b.y = +(g.y0 + my).toFixed(3); g.fol.forEach(o => { o.m.x = +(o.x0 + mx).toFixed(3); o.m.y = +(o.y0 + my).toFixed(3); }); }
     else if (g.k === 'open') { const r = f.rooms.find(x => x.id === g.o.rid), along = g.o.side === 'n' || g.o.side === 's' ? mx : my; g.o.pos = Math.min(Math.max(g.o.width / 2, plR(g.pos0 + along)), plWallLen(r, g.o.side) - g.o.width / 2); }
     plDraw(g.k !== 'pan');
   });
@@ -2054,20 +2159,22 @@ function plInit(ed) {
     if (g.moved) { if (g.k !== 'pan') plChanged(); return; }
     if (g.k !== 'pan') PL.undo.pop(); // pressed but didn't drag: nothing changed
     if (g.lp) { plDraw(); return; } // picked up and put down again: keep the selection
+    if (PL.cal && ed) { plCalTap(g.w0); return; }
     plTap(g.hit, g.w0, pt(e), ed);
   };
   svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', up);
   svg.addEventListener('wheel', e => { e.preventDefault(); const p = pt(e); plZoomAt(p.sx, p.sy, PL.s * (e.deltaY < 0 ? 1.15 : 1 / 1.15)); plDraw(); }, {passive: false});
 }
 function plZoomAt(sx, sy, s, g) {
-  s = Math.min(400, Math.max(4, s)); const base = g || {s0: PL.s, ox0: PL.ox, oy0: PL.oy};
+  s = Math.min(400, Math.max(2, s)); const base = g || {s0: PL.s, ox0: PL.ox, oy0: PL.oy};
   const wx = (sx - base.ox0) / base.s0, wy = (sy - base.oy0) / base.s0; PL.ox = sx - wx * s; PL.oy = sy - wy * s; PL.s = s;
 }
 function plFit() {
   const svg = $('#plsvg'); if (!svg) return; const f = plFloor(P.data), W = svg.clientWidth || 600, H = svg.clientHeight || 400;
-  if (!f.rooms.length) { PL.s = 40; PL.ox = W / 2 - 2 * 40; PL.oy = H / 2 - 1.5 * 40; return; }
-  const x0 = Math.min(...f.rooms.map(r => r.x)), y0 = Math.min(...f.rooms.map(r => r.y)), x1 = Math.max(...f.rooms.map(r => r.x + r.w)), y1 = Math.max(...f.rooms.map(r => r.y + r.h));
-  PL.s = Math.min(160, Math.max(6, Math.min((W - 80) / (x1 - x0 || 1), (H - 80) / (y1 - y0 || 1))));
+  const bx = [...f.rooms, ...(f.bg ? [f.bg] : [])];
+  if (!bx.length) { PL.s = 40; PL.ox = W / 2 - 2 * 40; PL.oy = H / 2 - 1.5 * 40; return; }
+  const x0 = Math.min(...bx.map(r => r.x)), y0 = Math.min(...bx.map(r => r.y)), x1 = Math.max(...bx.map(r => r.x + r.w)), y1 = Math.max(...bx.map(r => r.y + r.h));
+  PL.s = Math.min(160, Math.max(2, Math.min((W - 80) / (x1 - x0 || 1), (H - 80) / (y1 - y0 || 1))));
   PL.ox = (W - (x1 - x0) * PL.s) / 2 - x0 * PL.s; PL.oy = (H - (y1 - y0) * PL.s) / 2 - y0 * PL.s;
 }
 function plSnapMove(r, x, y, f, excl) { // line edges up with neighbouring rooms
@@ -2090,6 +2197,7 @@ function plHit(w, f) {
   for (const r of rooms) for (const [side, [x1, y1, x2, y2]] of Object.entries(plWalls(r))) if (segDist(w.x, w.y, x1, y1, x2, y2) < tol) {
     const pos = side === 'n' || side === 's' ? w.x - r.x : w.y - r.y; return {t: 'room', id: r.id, wall: side, pos}; }
   for (const r of [...f.rooms].reverse()) if (w.x > r.x && w.x < r.x + r.w && w.y > r.y && w.y < r.y + r.h) return {t: 'room', id: r.id};
+  if (f.bg && w.x >= f.bg.x && w.x <= f.bg.x + f.bg.w && w.y >= f.bg.y && w.y <= f.bg.y + f.bg.h) return {t: 'bg', id: f.bg.id};
   return {t: 'none'};
 }
 function plTap(hit, w, scr, ed) {
@@ -2120,6 +2228,9 @@ function plDraw(light) {
   for (let gx = Math.floor(-PL.ox / s / step) * step; X(gx) < W; gx += step) grid += `<line x1="${X(gx)}" y1="0" x2="${X(gx)}" y2="${H}"/>`;
   for (let gy = Math.floor(-PL.oy / s / step) * step; Y(gy) < H; gy += step) grid += `<line x1="0" y1="${Y(gy)}" x2="${W}" y2="${Y(gy)}"/>`;
   let out = `<g class="plgrid">${grid}</g>`;
+  if (f.bg) { const b = f.bg, url = PL.bgUrl[b.id]; if (url === undefined) plBgLoad(b);
+    out += url ? `<image class="plbg" href="${url}" x="${X(b.x)}" y="${Y(b.y)}" width="${b.w * s}" height="${b.h * s}" preserveAspectRatio="none" opacity="${b.op || 0.6}"/>` : `<rect class="plbgwait" x="${X(b.x)}" y="${Y(b.y)}" width="${b.w * s}" height="${b.h * s}"/>`;
+    if (sel.t === 'bg') out += `<rect class="plbgsel" x="${X(b.x)}" y="${Y(b.y)}" width="${b.w * s}" height="${b.h * s}"/>`; }
   const grp = sel.t === 'group' ? new Set([...sel.ids, ...plMoveSet(f, sel.ids).map(i => i.o.id)]) : new Set();
   let labs = ''; // room names go on top of feature boxes
   f.rooms.forEach(r => {
@@ -2157,19 +2268,22 @@ function plDraw(light) {
   const items = HZ_T.flatMap(t => hzItems(d, t.k));
   f.marks.forEach(m => { const it = items.find(x => x.id === m.ref); if (!it) return; const on = sel.id === m.id || grp.has(m.id);
     out += `<circle class="plmark ${on ? 'on' : ''}" cx="${X(m.x)}" cy="${Y(m.y)}" r="${on ? 9 : 7}"/><text class="plmarkt" x="${X(m.x) + 10}" y="${Y(m.y) + 4}" font-size="${Math.max(10, fs * 0.8)}">${esc(it.sid || '•')}</text>`; });
+  if (PL.cal) { const pts = PL.cal.pts; if (pts.length === 2) out += PL.cal.mode === 'room' ? `<rect class="plcalln" x="${X(Math.min(pts[0].x, pts[1].x))}" y="${Y(Math.min(pts[0].y, pts[1].y))}" width="${Math.abs(pts[1].x - pts[0].x) * s}" height="${Math.abs(pts[1].y - pts[0].y) * s}" fill="rgba(230,80,30,.08)"/>` : `<line class="plcalln" x1="${X(pts[0].x)}" y1="${Y(pts[0].y)}" x2="${X(pts[1].x)}" y2="${Y(pts[1].y)}"/>`;
+    pts.forEach(q => { out += `<circle class="plcal" cx="${X(q.x)}" cy="${Y(q.y)}" r="7"/><line class="plcalx" x1="${X(q.x) - 11}" y1="${Y(q.y)}" x2="${X(q.x) + 11}" y2="${Y(q.y)}"/><line class="plcalx" x1="${X(q.x)}" y1="${Y(q.y) - 11}" x2="${X(q.x)}" y2="${Y(q.y) + 11}"/>`; }); }
   // scale bar
-  const nice = [0.5, 1, 2, 5, 10, 20, 50].find(v => v * s >= 60) || 50;
+  const nice = [0.5, 1, 2, 5, 10, 20, 50, 100, 200].find(v => v * s >= 60) || 200;
   out += `<g class="plscale"><line x1="14" y1="${H - 16}" x2="${14 + nice * s}" y2="${H - 16}"/><line x1="14" y1="${H - 21}" x2="14" y2="${H - 11}"/><line x1="${14 + nice * s}" y1="${H - 21}" x2="${14 + nice * s}" y2="${H - 11}"/><text x="${14 + nice * s / 2}" y="${H - 24}">${nice} m</text></g>`;
   svg.innerHTML = out;
   const ub = $('[data-pl=undo]'); if (ub) ub.disabled = !PL.undo.length;
-  const hint = $('#plhint'); if (hint) hint.textContent = PL.hintx || (PL.place ? 'Tap the plan where the sample was taken.' : !f.rooms.length ? 'Start with “+ Room”.' : 'Tap a wall to add things · hold 2 s to move · 4 s moves the whole drawing');
+  const hint = $('#plhint'); if (hint) hint.textContent = PL.hintx || (PL.cal ? (PL.cal.pts.length ? 'Tap the other end of the distance.' : 'Tap one end of a distance you know.') : PL.place ? 'Tap the plan where the sample was taken.' : !f.rooms.length ? (f.bg ? 'Trace rooms with “+ Room”, or tap the plan to place samples.' : 'Start with “+ Room”, or import a PDF or CAD plan.') : 'Tap a wall to add things · hold 2 s to move · 4 s moves the whole drawing');
 }
 function plSweep(g, hingeEnd, inward) { // which way the door arc bends
   const cross = (hingeEnd ? -1 : 1) * (g.ux * g.ny - g.uy * g.nx) * inward; return cross > 0 ? 1 : 0;
 }
 function plPanel() {
   const el = $('#plpanel'); if (!el) return; const d = P.data, f = plFloor(d), ed = canEdit(P), sel = PL.sel;
-  if (!sel) { el.innerHTML = `<p class="small muted" style="margin:0">${f.rooms.length ? 'Tap a room to see its size and samples. Tap a wall to add a door, a window, another feature or the next room. Hold a room or feature for 2 seconds to move it; keep holding to 4 seconds to move the whole connected drawing.' : 'Add the first room with “+ Room”, then tap its walls to add doors, windows and the rooms next to it. Sizes are in metres.'}</p>`; return; }
+  if (sel && sel.t === 'bg' || PL.cal) return plBgPanel(el, d, f, ed);
+  if (!sel) { el.innerHTML = `<p class="small muted" style="margin:0">${f.rooms.length ? 'Tap a room to see its size and samples. Tap a wall to add a door, a window, another feature or the next room. Hold a room or feature for 2 seconds to move it; keep holding to 4 seconds to move the whole connected drawing.' : 'Add the first room with “+ Room”, then tap its walls to add doors, windows and the rooms next to it. Sizes are in metres.'}${f.bg ? ' Tap the background plan (or “Plan settings”) to scale it, fade it or place samples on it.' : ' To work over an existing drawing, use “📄 Import plan” or drag a PDF, CAD (DXF) file or picture onto the plan.'}</p>`; return; }
   if (sel.t === 'room') {
     const r = f.rooms.find(x => x.id === sel.id); if (!r) { PL.sel = null; return plPanel(); }
     const items = r.roomId ? HZ_T.flatMap(t => hzItems(d, t.k).filter(it => it.room === r.roomId && (it.sid || '').trim()).map(it => [it, t])) : [];
@@ -2245,7 +2359,9 @@ function plLinkRoom(d, a) { // existing survey room, or create it
 }
 async function plAction(act, btn) {
   const d = P.data, pl = plData(d), f = plFloor(d);
+  if (await plBgAction(act, f)) return;
   switch (act) {
+    case 'bgsel': PL.sel = f.bg ? {t: 'bg', id: f.bg.id} : null; plDraw(); plPanel(); return;
     case 'zoom+': case 'zoom-': { const svg = $('#plsvg'); plZoomAt(svg.clientWidth / 2, svg.clientHeight / 2, PL.s * (act === 'zoom+' ? 1.3 : 1 / 1.3)); plDraw(); return; }
     case 'fit': plFit(); plDraw(); return;
     case 'menuclose': plMenu(null); return;
@@ -2254,8 +2370,9 @@ async function plAction(act, btn) {
     case 'floorren': { const name = await promptText('Rename floor', 'Floor name', f.name); if (name) { f.name = name; touch(); render(); } return; }
     case 'room+': {
       const a = await plRoomDialog('Add room', d, f, 4, 3); if (!a) return; plPush();
-      const x = f.rooms.length ? Math.max(...f.rooms.map(r => r.x + r.w)) + 1 : 0, y = f.rooms.length ? Math.min(...f.rooms.map(r => r.y)) : 0;
-      const r = {id: uid(), roomId: plLinkRoom(d, a), x, y, w: a.w, h: a.h}; f.rooms.push(r); PL.sel = {t: 'room', id: r.id}; touch(); plFit(); render(); return;
+      let x = f.rooms.length ? Math.max(...f.rooms.map(r => r.x + r.w)) + 1 : 0, y = f.rooms.length ? Math.min(...f.rooms.map(r => r.y)) : 0;
+      if (f.bg) { const svg = $('#plsvg'); x = plR((svg.clientWidth / 2 - PL.ox) / PL.s - a.w / 2); y = plR((svg.clientHeight / 2 - PL.oy) / PL.s - a.h / 2); } // over a plan: in the middle of the view, ready to drag onto the drawing
+      const r = {id: uid(), roomId: plLinkRoom(d, a), x, y, w: a.w, h: a.h}; f.rooms.push(r); PL.sel = {t: 'room', id: r.id}; touch(); if (!f.bg) plFit(); render(); return;
     }
     case 'roomside': {
       const m = PL.menu; plMenu(null); const r = f.rooms.find(x => x.id === m.rid), len = plWallLen(r, m.side);
@@ -2293,7 +2410,7 @@ async function plAction(act, btn) {
     case 'delmark': plPush(); f.marks = f.marks.filter(m => m.id !== PL.sel.id); PL.sel = null; plChanged(); return;
     case 'flip': { const o = f.open.find(x => x.id === PL.sel.id); plPush(); o.flip = ((o.flip || 0) + 1) % 4; plChanged(false); return; }
     case 'rotate': { const r = f.rooms.find(x => x.id === PL.sel.id); plPush(); [r.w, r.h] = [r.h, r.w]; f.open.filter(o => o.rid === r.id).forEach(o => { o.side = {n: 'w', w: 'n', s: 'e', e: 's'}[o.side]; o.pos = Math.min(Math.max(o.width / 2, o.pos), plWallLen(r, o.side) - o.width / 2); }); plChanged(); return; }
-    case 'place': PL.place = btn.dataset.id; plDraw(); toast('Tap the plan where the sample was taken.', 2500); return;
+    case 'place': { PL.place = btn.dataset.id; PL.cal = null; plDraw(); const w = $('#plwrap'), r = w && w.getBoundingClientRect(); if (r && (r.top < 0 || r.bottom > innerHeight)) w.scrollIntoView({block: 'center', behavior: 'smooth'}); toast('Tap the plan where the sample was taken.', 2500); return; }
     case 'unplace': plPush(); f.marks = f.marks.filter(m => m.ref !== btn.dataset.id); plChanged(); return;
   }
 }
@@ -2324,15 +2441,16 @@ window.addEventListener('resize', () => { if ($('#plsvg')) plDraw(); });
 window.__hn = () => ({P, PL, LS}); // used by the automated tests
 
 /* PDF: each floor to scale on its own page */
-function plPdf(doc, d, head, M, W, H, navy) {
+function plPdf(doc, d, head, M, W, H, navy, bgs = {}) {
   const pl = d.plan; if (!pl) return; const items = HZ_T.flatMap(t => hzItems(d, t.k));
   for (const f of pl.floors) {
-    if (!f.rooms.length) continue;
+    const bx = [...f.rooms, ...(f.bg && bgs[f.bg.id] ? [f.bg] : [])]; if (!bx.length) continue;
     doc.addPage(); head(); doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(...navy); doc.text(`FLOOR PLAN – ${String(f.name).toUpperCase()}`, M, 72);
-    const x0 = Math.min(...f.rooms.map(r => r.x)), y0 = Math.min(...f.rooms.map(r => r.y)), x1 = Math.max(...f.rooms.map(r => r.x + r.w)), y1 = Math.max(...f.rooms.map(r => r.y + r.h));
+    const x0 = Math.min(...bx.map(r => r.x)), y0 = Math.min(...bx.map(r => r.y)), x1 = Math.max(...bx.map(r => r.x + r.w)), y1 = Math.max(...bx.map(r => r.y + r.h));
     const top = 96, bottom = H - 90, s = Math.min((W - 2 * M - 20) / (x1 - x0 || 1), (bottom - top) / (y1 - y0 || 1), 72 * 39.37 / 50);
     const ox = M + ((W - 2 * M) - (x1 - x0) * s) / 2 - x0 * s, oy = top + ((bottom - top) - (y1 - y0) * s) / 2 - y0 * s, X = x => ox + x * s, Y = y => oy + y * s;
     const lat = v => String(v || '').replace(/[^\u0000-\u00ff\u2013\u2014\u2018\u2019]/g, '?');
+    if (f.bg && bgs[f.bg.id]) { const b = f.bg, im = bgs[b.id]; doc.setGState(new doc.GState({opacity: Math.max(0.3, b.op || 0.6)})); doc.addImage(im.url, im.fmt, X(b.x), Y(b.y), b.w * s, b.h * s, 'plbg' + b.id, 'FAST'); doc.setGState(new doc.GState({opacity: 1})); }
     plFeats(f).forEach(o => { doc.setDrawColor(110, 122, 128); doc.setFillColor(242, 244, 245); doc.setLineWidth(0.6); doc.setLineDashPattern([2, 1.5], 0); doc.rect(X(o.x), Y(o.y), o.w * s, o.h * s, 'FD'); doc.setLineDashPattern([], 0);
       const fz = Math.max(4.5, Math.min(6.5, o.h * s * 0.45)); doc.setFont('helvetica', 'normal'); doc.setFontSize(fz); doc.setTextColor(70, 82, 88);
       const lab = lat(o.label), bw = o.w * s - 3, lines = doc.splitTextToSize(lab, bw), fits = lines.length <= 2 && lines.length * fz * 1.15 <= o.h * s && lab.split(/\s+/).every(w => doc.getTextWidth(w) <= bw);
@@ -2357,11 +2475,248 @@ function plPdf(doc, d, head, M, W, H, navy) {
     f.marks.forEach(m => { const it = items.find(x => x.id === m.ref); if (!it) return; doc.setFillColor(0, 173, 239); doc.setDrawColor(...navy); doc.setLineWidth(0.5); doc.circle(X(m.x), Y(m.y), 3.4, 'FD');
       doc.setFont('helvetica', 'bold'); doc.setFontSize(6.8); doc.setTextColor(...navy); doc.text(String(it.sid || ''), X(m.x) + 5, Y(m.y) + 2.4); });
     // scale bar + note
-    const nice = [0.5, 1, 2, 5, 10, 20, 50].find(v => v * s >= 70) || 50, by2 = H - 62; doc.setDrawColor(...navy); doc.setLineWidth(1); doc.line(M, by2, M + nice * s, by2); doc.line(M, by2 - 4, M, by2 + 4); doc.line(M + nice * s, by2 - 4, M + nice * s, by2 + 4);
+    const nice = [0.5, 1, 2, 5, 10, 20, 50, 100, 200].find(v => v * s >= 70) || 200, by2 = H - 62; doc.setDrawColor(...navy); doc.setLineWidth(1); doc.line(M, by2, M + nice * s, by2); doc.line(M, by2 - 4, M, by2 + 4); doc.line(M + nice * s, by2 - 4, M + nice * s, by2 + 4);
     doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(...navy); doc.text(`${nice} m`, M + nice * s / 2, by2 - 6, {align: 'center'});
-    doc.setFontSize(7.2); doc.setTextColor(90, 105, 112); doc.text('Sketch from field measurements (metres). Blue dots: sample locations, labelled with the Sample ID. Dashed boxes: other features.', M + nice * s + 16, by2 + 2.5);
+    doc.setFontSize(7.2); doc.setTextColor(90, 105, 112); doc.text(f.rooms.length ? 'Sketch from field measurements (metres). Blue dots: sample locations, labelled with the Sample ID. Dashed boxes: other features.' : 'Blue dots: sample locations, labelled with the Sample ID.', M + nice * s + 16, by2 + 2.5);
+    if (f.bg && bgs[f.bg.id]) doc.text(lat(`Background drawing: ${f.bg.name}${f.bg.page ? ', page ' + f.bg.page : ''}${f.bg.scaled ? '' : ' – NOT checked for scale'}.`), M + nice * s + 16, by2 + 11.5);
   }
 }
+
+/* ---------- background plan: a PDF, picture or CAD drawing (DXF) under the sketch ----------
+   f.bg = {id, name, kind pdf|image|dxf, page, pages, x, y, w, h (metres), px, py (pixels), op, scaled, lock, paper [w, h] (m of paper, PDF), units, path}
+   The picture is kept like a photo (IndexedDB ph:<id>, uploaded to hn-photos). */
+const PL_BG_MAX = 3200; // longest side of the stored picture, in pixels
+PL.bgUrl = {};
+const plHasFiles = e => !!(e.dataTransfer && [...(e.dataTransfer.types || [])].includes('Files'));
+function plBgLoad(bg) {
+  if (PL.bgUrl[bg.id] !== undefined) return; PL.bgUrl[bg.id] = null;
+  photoBlob(bg).then(b => { if (b) { PL.bgUrl[bg.id] = URL.createObjectURL(b); plDraw(); } else setTimeout(() => { delete PL.bgUrl[bg.id]; }, 5000); }).catch(() => { delete PL.bgUrl[bg.id]; });
+}
+const plCanvasBlob = (cv, type, q) => new Promise((res, rej) => cv.toBlob(b => b ? res(b) : rej(new Error('Could not save the picture.')), type, q));
+async function ensurePdfJs() {
+  if (window.pdfjsLib) return window.pdfjsLib; let local = true;
+  try { await loadScript('vendor/pdf.min.js'); } catch (e) { local = false; await loadScript('https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/legacy/build/pdf.min.js'); }
+  if (!window.pdfjsLib) throw new Error('The PDF reader didn’t load. Go online once and try again.');
+  pdfjsLib.GlobalWorkerOptions.workerSrc = local ? 'vendor/pdf.worker.min.js' : 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/legacy/build/pdf.worker.min.js';
+  return window.pdfjsLib;
+}
+async function ensureDxf() {
+  if (window.DxfParser) return;
+  try { await loadScript('vendor/dxf-parser.min.js'); } catch (e) { await loadScript('https://cdn.jsdelivr.net/npm/dxf-parser@1.1.2/dist/dxf-parser.js'); }
+  if (!window.DxfParser) throw new Error('The CAD reader didn’t load. Go online once and try again.');
+}
+
+async function plImport(file) {
+  if (!P || !isHaz(P) || !canEdit(P) || !file) return;
+  const name = file.name || 'plan', ext = (name.split('.').pop() || '').toLowerCase();
+  if (ext === 'dwg') { await ask('DWG files can’t be opened here', 'AutoCAD’s own DWG format can only be read by CAD programs. In AutoCAD (or the free Autodesk DWG TrueView or ODA File Converter) use Save As → DXF, or plot the floor to PDF, then drop that file here.', 'OK'); return; }
+  const kind = ext === 'pdf' || file.type === 'application/pdf' ? 'pdf' : ext === 'dxf' ? 'dxf' : (/^image\//.test(file.type) || /^(jpe?g|png|gif|webp|bmp)$/.test(ext)) ? 'image' : null;
+  if (!kind) { toast('Use a PDF, a CAD drawing saved as DXF, or a picture (JPG or PNG).', 6000); return; }
+  const f = plFloor(P.data);
+  if (f.bg && !await ask('Replace the background plan?', `${f.name} already has ${f.bg.name} behind the sketch. Replace it with ${name}?`, 'Replace')) return;
+  toast(kind === 'dxf' ? 'Reading the CAD drawing…' : 'Reading the plan…', 4000);
+  let r; try { r = kind === 'pdf' ? await plFromPdf(file) : kind === 'dxf' ? await plFromDxf(file) : await plFromImage(file); }
+  catch (e) { toast((e && e.message) || String(e), 8000); return; }
+  if (!r) return;
+  const id = uid(); await DB.set(phKey(id), r.blob); plPush();
+  const rs = f.rooms, x = rs.length ? Math.min(...rs.map(o => o.x)) : 0, y = rs.length ? Math.min(...rs.map(o => o.y)) : 0;
+  f.bg = {id, name, kind, page: r.page || null, pages: r.pages || null, x, y, w: r.w, h: r.h, px: r.px, py: r.py, op: 0.6, scaled: !!r.scaled, lock: false, paper: r.paper || null, units: r.units || null};
+  PL.sel = {t: 'bg', id}; PL.cal = null; PL.place = null; PL.fitted[PL.floor] = 0; touch(); render();
+  toast(r.scaled ? `Plan added at its real size (drawing units: ${r.units}).` : 'Plan added. Next: set the scale so it matches real distances.', 6000);
+}
+async function plFromImage(file) {
+  let img; try { img = await gnImage(file); } catch (e) { throw new Error('That picture couldn’t be opened. Save it as JPG or PNG and try again.'); }
+  const k = Math.min(1, PL_BG_MAX / Math.max(img.width, img.height)), cv = document.createElement('canvas'); cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+  const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(img, 0, 0, cv.width, cv.height);
+  return {blob: await plCanvasBlob(cv, 'image/jpeg', 0.88), px: cv.width, py: cv.height, w: 20, h: 20 * cv.height / cv.width, scaled: false};
+}
+async function plFromPdf(file) {
+  const lib = await ensurePdfJs();
+  let doc; try { doc = await lib.getDocument({data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false}).promise; }
+  catch (e) { throw new Error(/password/i.test(e && e.name || '') ? 'That PDF is password-protected. Save an unprotected copy and try again.' : 'That PDF couldn’t be read.'); }
+  let page = 1; if (doc.numPages > 1) { page = await plPdfPagePick(doc); if (!page) return null; }
+  const pg = await doc.getPage(page), vp1 = pg.getViewport({scale: 1}), k = Math.min(PL_BG_MAX / Math.max(vp1.width, vp1.height), 8), vp = pg.getViewport({scale: k});
+  const cv = document.createElement('canvas'); cv.width = Math.floor(vp.width); cv.height = Math.floor(vp.height);
+  const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
+  await pg.render({canvasContext: g, viewport: vp, background: '#ffffff'}).promise;
+  const paper = [vp1.width / 72 * 0.0254, vp1.height / 72 * 0.0254]; // paper size in metres
+  return {blob: await plCanvasBlob(cv, 'image/jpeg', 0.9), px: cv.width, py: cv.height, page, pages: doc.numPages, paper, w: paper[0] * 100, h: paper[1] * 100, scaled: false};
+}
+function plPdfPagePick(doc) { // several pages: show them and let the person pick the floor plan
+  return new Promise(res => {
+    const n = Math.min(doc.numPages, 40);
+    const m = modal(`<div class="mhead"><h2>Which page is the floor plan?</h2><button class="iconbtn" data-x aria-label="Close">✕</button></div>
+     <p class="small muted">This PDF has ${doc.numPages} pages${doc.numPages > n ? ` (the first ${n} are shown)` : ''}. Tap the page to use.</p>
+     <div class="plpages">${Array.from({length: n}, (_, i) => `<button type="button" class="plpg" data-pg="${i + 1}"><canvas width="1" height="1"></canvas><span>Page ${i + 1}</span></button>`).join('')}</div>`);
+    m.addEventListener('click', e => { const b = e.target.closest('[data-pg]'); if (b) { closeModal(); res(+b.dataset.pg); } else if (e.target.closest('[data-x]')) { closeModal(); res(null); } });
+    (async () => { for (const b of $$('[data-pg]', m)) { try { const pg = await doc.getPage(+b.dataset.pg), v1 = pg.getViewport({scale: 1}), v = pg.getViewport({scale: 150 / Math.max(v1.width, v1.height)}), cv = b.querySelector('canvas');
+      cv.width = Math.floor(v.width); cv.height = Math.floor(v.height); const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); await pg.render({canvasContext: g, viewport: v}).promise; } catch (e) {} } })();
+  });
+}
+
+/* DXF: lines, polylines (with bulges), arcs, circles, ellipses, splines, solids, text, blocks (INSERT) and dimensions, drawn to a picture */
+const PL_DXF_UNITS = {1: ['inches', 0.0254], 2: ['feet', 0.3048], 4: ['mm', 0.001], 5: ['cm', 0.01], 6: ['metres', 1], 10: ['yards', 0.9144]};
+async function plFromDxf(file) {
+  await ensureDxf(); const txt = await file.text(); let dxf;
+  try { dxf = new DxfParser().parseSync(txt); } catch (e) { throw new Error('That DXF file couldn’t be read' + (e && e.message ? ': ' + e.message : '.') + ' Try saving it again as an ASCII DXF.'); }
+  if (!dxf || !(dxf.entities || []).length) throw new Error('That DXF file has no drawing in it.');
+  const layers = (dxf.tables && dxf.tables.layer && dxf.tables.layer.layers) || {}, hidden = new Set(Object.values(layers).filter(l => l.visible === false || l.frozen).map(l => l.name));
+  const lines = [], texts = [], mul = (A, B) => [A[0] * B[0] + A[2] * B[1], A[1] * B[0] + A[3] * B[1], A[0] * B[2] + A[2] * B[3], A[1] * B[2] + A[3] * B[3], A[0] * B[4] + A[2] * B[5] + A[4], A[1] * B[4] + A[3] * B[5] + A[5]];
+  const tp = (M, x, y) => [M[0] * x + M[2] * y + M[4], M[1] * x + M[3] * y + M[5]];
+  const arcPts = (cx, cy, r, a0, a1, n) => Array.from({length: n + 1}, (_, k) => { const a = a0 + (a1 - a0) * k / n; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; });
+  const bulge = (p, q, b) => { // arc from p to q; positive bulge turns counter-clockwise
+    const dx = q[0] - p[0], dy = q[1] - p[1], d = Math.hypot(dx, dy); if (!d || Math.abs(b) < 1e-6) return [q];
+    const s = b * d / 2, r = ((d / 2) ** 2 + s * s) / (2 * s), cx = (p[0] + q[0]) / 2 - dy / d * (r - s), cy = (p[1] + q[1]) / 2 + dx / d * (r - s), th = 4 * Math.atan(b), a0 = Math.atan2(p[1] - cy, p[0] - cx), n = Math.max(4, Math.ceil(Math.abs(th) / 0.15));
+    return arcPts(cx, cy, Math.abs(r), a0, a0 + th, n).slice(1);
+  };
+  const add = (M, pts, closed) => { if (pts.length < 2) return; const o = pts.map(([x, y]) => tp(M, x, y)); if (closed) o.push(o[0]); lines.push(o); };
+  const ok = v => v && isFinite(v.x) && isFinite(v.y);
+  const walk = (ents, M, depth) => {
+    for (const e of ents || []) {
+      if (!e || hidden.has(e.layer) || e.visible === false) continue;
+      try { switch (e.type) {
+        case 'LINE': if (ok(e.vertices[0]) && ok(e.vertices[1])) add(M, e.vertices.map(v => [v.x, v.y])); break;
+        case 'LWPOLYLINE': case 'POLYLINE': { const vs = (e.vertices || []).filter(ok); if (vs.length < 2) break; const closed = !!(e.shape || e.closed), pts = [[vs[0].x, vs[0].y]];
+          for (let i = 1; i < vs.length + (closed ? 1 : 0); i++) { const a = vs[i - 1], b = vs[i % vs.length]; pts.push(...bulge([a.x, a.y], [b.x, b.y], a.bulge || 0)); }
+          add(M, pts); break; }
+        case 'CIRCLE': if (ok(e.center)) add(M, arcPts(e.center.x, e.center.y, e.radius, 0, 2 * Math.PI, 48)); break;
+        case 'ARC': if (ok(e.center)) { let a0 = e.startAngle || 0, a1 = e.endAngle || 0; if (a1 <= a0) a1 += 2 * Math.PI; add(M, arcPts(e.center.x, e.center.y, e.radius, a0, a1, Math.max(6, Math.ceil((a1 - a0) / 0.12)))); } break;
+        case 'ELLIPSE': if (ok(e.center) && e.majorAxisEndPoint) { const mx = e.majorAxisEndPoint.x, my = e.majorAxisEndPoint.y, rt = e.axisRatio || 1; let t0 = e.startAngle || 0, t1 = e.endAngle == null ? 2 * Math.PI : e.endAngle; if (t1 <= t0) t1 += 2 * Math.PI;
+          add(M, Array.from({length: 49}, (_, k) => { const t = t0 + (t1 - t0) * k / 48; return [e.center.x + mx * Math.cos(t) - my * rt * Math.sin(t), e.center.y + my * Math.cos(t) + mx * rt * Math.sin(t)]; })); } break;
+        case 'SPLINE': { const vs = ((e.fitPoints && e.fitPoints.length > 1) ? e.fitPoints : e.controlPoints || []).filter(ok); add(M, vs.map(v => [v.x, v.y]), !!e.closed); break; }
+        case 'SOLID': case '3DFACE': { const vs = (e.points || e.vertices || []).filter(ok); if (vs.length >= 3) add(M, (vs.length === 4 && e.type === 'SOLID' ? [vs[0], vs[1], vs[3], vs[2]] : vs).map(v => [v.x, v.y]), true); break; }
+        case 'TEXT': case 'MTEXT': case 'ATTDEF': { const p = e.startPoint || e.position, raw = String(e.text || ''); if (!ok(p) || !raw.trim() || e.type === 'ATTDEF') break;
+          const t = raw.replace(/\\[A-Za-z][^;\\]*;/g, '').replace(/\\P/g, ' ').replace(/\\[~ ]/g, ' ').replace(/[{}]/g, '').replace(/%%[cC]/g, 'Ø').replace(/%%[dD]/g, '°').replace(/%%[pP]/g, '±').trim();
+          const [x, y] = tp(M, p.x, p.y), sc = Math.sqrt(Math.abs(M[0] * M[3] - M[1] * M[2])), rot = (e.rotation || 0) * Math.PI / 180 + Math.atan2(M[1], M[0]);
+          if (t) texts.push({x, y, h: (e.textHeight || e.height || 2.5) * sc, rot, t, top: e.type === 'MTEXT'}); break; }
+        case 'INSERT': { const bl = dxf.blocks && dxf.blocks[e.name]; if (!bl || depth > 8) break; const bp = bl.position || {x: 0, y: 0}, p = e.position || {x: 0, y: 0}, a = (e.rotation || 0) * Math.PI / 180, sx = e.xScale == null ? 1 : e.xScale, sy = e.yScale == null ? 1 : e.yScale;
+          const L = mul([Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a), p.x, p.y], [sx, 0, 0, sy, -bp.x * sx, -bp.y * sy]); walk(bl.entities, mul(M, L), depth + 1); break; }
+        case 'DIMENSION': { const bl = e.block && dxf.blocks && dxf.blocks[e.block]; if (bl && depth <= 8) walk(bl.entities, M, depth + 1); break; }
+      } } catch (x) { /* skip anything odd */ }
+    }
+  };
+  const model = dxf.entities.filter(e => !e.inPaperSpace); walk(model.length ? model : dxf.entities, [1, 0, 0, 1, 0, 0], 0);
+  if (!lines.length && !texts.length) throw new Error('No lines were found in that DXF (only layers that are switched off, or 3D objects?).');
+  // extent: ignore the odd stray object far away from the drawing
+  const xs = [], ys = []; lines.forEach(l => l.forEach(([x, y]) => { xs.push(x); ys.push(y); })); texts.forEach(t => { xs.push(t.x); ys.push(t.y); });
+  xs.sort((a, b) => a - b); ys.sort((a, b) => a - b); const q = (a, f) => a[Math.min(a.length - 1, Math.max(0, Math.round((a.length - 1) * f)))];
+  const cut = xs.length > 200 ? 0.003 : 0; let x0 = q(xs, cut), x1 = q(xs, 1 - cut), y0 = q(ys, cut), y1 = q(ys, 1 - cut); const pad = Math.max(x1 - x0, y1 - y0) * 0.03 || 1; x0 -= pad; x1 += pad; y0 -= pad; y1 += pad;
+  const bw = x1 - x0, bh = y1 - y0, k = PL_BG_MAX / Math.max(bw, bh), cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(bw * k)); cv.height = Math.max(1, Math.round(bh * k));
+  const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.strokeStyle = '#1d2b33'; g.lineWidth = Math.max(2, PL_BG_MAX / 1100); g.lineJoin = g.lineCap = 'round';
+  const X = x => (x - x0) * k, Y = y => (y1 - y) * k; // CAD y goes up
+  g.beginPath(); lines.forEach(l => { g.moveTo(X(l[0][0]), Y(l[0][1])); for (let i = 1; i < l.length; i++) g.lineTo(X(l[i][0]), Y(l[i][1])); }); g.stroke();
+  g.fillStyle = '#1d2b33'; texts.forEach(t => { const h = t.h * k; if (h < 5) return; g.save(); g.translate(X(t.x), Y(t.y)); g.rotate(-t.rot); g.font = `${h}px sans-serif`; g.textBaseline = t.top ? 'top' : 'alphabetic'; g.fillText(t.t, 0, 0); g.restore(); });
+  let u = PL_DXF_UNITS[dxf.header && dxf.header.$INSUNITS], guessed = false;
+  if (!u) { guessed = true; const span = Math.max(bw, bh); u = span > 1500 ? ['mm', 0.001] : ['metres', 1]; }
+  return {blob: await plCanvasBlob(cv, 'image/png'), px: cv.width, py: cv.height, w: bw * u[1], h: bh * u[1], scaled: !guessed, units: guessed ? `${u[0]} (guessed – the file doesn’t say)` : u[0]};
+}
+
+/* background follows: sample markers that sit on the plan (not inside a sketched room) move and scale with it */
+function plBgFollowers(f) { const b = f.bg; if (!b) return []; return f.marks.filter(m => !f.rooms.some(r => plIn(r, m.x, m.y)) && m.x >= b.x - 0.01 && m.x <= b.x + b.w + 0.01 && m.y >= b.y - 0.01 && m.y <= b.y + b.h + 0.01); }
+function plBgScale(f, px, py, k, ky = k) { // scale the plan (and the markers on it) about the point px, py: k across, ky down
+  const b = f.bg; plBgFollowers(f).forEach(m => { m.x = +(px + (m.x - px) * k).toFixed(3); m.y = +(py + (m.y - py) * ky).toFixed(3); });
+  b.x = +(px + (b.x - px) * k).toFixed(4); b.y = +(py + (b.y - py) * ky).toFixed(4); b.w = +(b.w * k).toFixed(4); b.h = +(b.h * ky).toFixed(4); b.scaled = true;
+}
+function plRoomScaleDialog() { // measured width (left–right on the plan) and length (top–bottom)
+  return new Promise(res => {
+    const m = modal(`<div class="mhead"><h2>Measured room size</h2><button class="iconbtn" data-x aria-label="Close">✕</button></div><form id="plrsf">
+     <p class="small muted" style="margin-top:0">Type what you measured on site. Metres, or e.g. 3500 mm or 12 ft 6 in.</p>
+     <div class="row" style="gap:10px"><label class="f" style="flex:1">Width – left to right on the plan<input type="text" id="plrsw" inputmode="decimal" placeholder="e.g. 4.25" autocomplete="off"></label>
+     <label class="f" style="flex:1">Length – top to bottom on the plan<input type="text" id="plrsl" inputmode="decimal" placeholder="e.g. 3.10" autocomplete="off"></label></div>
+     <p class="small muted">Both are best: the plan is stretched across and down separately, which fixes drawings that aren’t to scale. With only one, the whole plan is scaled evenly.</p><p class="err small" id="plrse"></p>
+     <div class="row" style="justify-content:flex-end"><button type="button" class="btn" data-x>Cancel</button><button class="btn pri">Apply to the whole drawing</button></div></form>`, 'narrow');
+    m.addEventListener('click', e => { if (e.target.closest('[data-x]')) { closeModal(); res(null); } });
+    $('#plrsf', m).onsubmit = e => { e.preventDefault(); const tw = $('#plrsw', m).value.trim(), tl = $('#plrsl', m).value.trim(), w = tw ? plParseLen(tw) : null, l = tl ? plParseLen(tl) : null;
+      if ((tw && !(w > 0)) || (tl && !(l > 0)) || (!tw && !tl)) { $('#plrse', m).textContent = 'Enter the width, the length or both, as a distance (e.g. 4.25 or 14 ft).'; return; }
+      closeModal(); res({w, l}); };
+    setTimeout(() => $('#plrsw', m).focus(), 50);
+  });
+}
+function plParseLen(s) { // "12.5", "12.5 m", "3500 mm", "40 ft", "40' 6\"" → metres
+  s = String(s || '').trim().toLowerCase().replace(',', '.');
+  let m = /^(\d+(?:\.\d+)?)\s*(?:'|’|ft|feet|foot)\s*(?:(\d+(?:\.\d+)?)\s*(?:"|”|in|inch|inches)?)?$/.exec(s); if (m) return +m[1] * 0.3048 + (m[2] ? +m[2] * 0.0254 : 0);
+  m = /^(\d+(?:\.\d+)?)\s*(mm|cm|m|metres|meters|in|inch|inches|"|”)?$/.exec(s); if (!m) return NaN;
+  const v = +m[1]; return ({mm: v / 1000, cm: v / 100, in: v * 0.0254, inch: v * 0.0254, inches: v * 0.0254, '"': v * 0.0254, '”': v * 0.0254})[m[2]] ?? v;
+}
+async function plCalTap(w) {
+  const f = plFloor(P.data); if (!f.bg || !PL.cal) { PL.cal = null; plDraw(); plPanel(); return; }
+  PL.cal.pts.push(w); plDraw(); plPanel(); if (PL.cal.pts.length < 2) return;
+  const [a, b] = PL.cal.pts, dm = Math.hypot(b.x - a.x, b.y - a.y);
+  if (dm < 1e-6) { PL.cal.pts = []; plDraw(); plPanel(); toast('Tap two different points.'); return; }
+  if (PL.cal.mode === 'room') {
+    const dx = Math.abs(b.x - a.x), dy = Math.abs(b.y - a.y);
+    if (dx < dm * 0.05 || dy < dm * 0.05) { PL.cal.pts = []; plDraw(); plPanel(); toast('Tap two opposite corners of the room (diagonally across it).', 5000); return; }
+    await new Promise(r => setTimeout(r, 400)); // let the tap's own click pass before the box opens (phones)
+    const v = await plRoomScaleDialog(); if (!v) { PL.cal = null; plDraw(); plPanel(); return; }
+    const kx = v.w ? v.w / dx : v.l / dy, ky = v.l ? v.l / dy : kx, x0 = Math.min(a.x, b.x), y0 = Math.min(a.y, b.y);
+    plPush(); plBgScale(f, x0, y0, kx, ky); f.bg.calib = {mode: 'room', w: v.w || +(dx * kx).toFixed(3), l: v.l || +(dy * ky).toFixed(3), stretch: Math.abs(kx - ky) / Math.max(kx, ky) > 0.005};
+    PL.cal = null; PL.fitted[PL.floor] = 0; plFit(); PL.fitted[PL.floor] = 1; plChanged();
+    toast(`Scale set from the room (${plFmt(f.bg.calib.w)} × ${plFmt(f.bg.calib.l)} m). The plan is now ${plFmt(f.bg.w)} × ${plFmt(f.bg.h)} m.${f.bg.calib.stretch ? ' Width and length were scaled separately.' : ''}`, 6000); return;
+  }
+  await new Promise(r => setTimeout(r, 400)); // let the tap's own click pass before the box opens (phones)
+  const v = await promptText('Set the scale', 'Real distance between the two points (metres, or e.g. 3500 mm or 40 ft)', '');
+  const real = plParseLen(v);
+  if (!(real > 0)) { if (v) toast('That isn’t a distance I can read. Try again, e.g. 12.5 or 40 ft.', 5000); PL.cal = null; plDraw(); plPanel(); return; }
+  plPush(); plBgScale(f, a.x, a.y, real / dm); f.bg.calib = {mode: 'dist', d: +real.toFixed(3)}; PL.cal = null; PL.fitted[PL.floor] = 0; plFit(); PL.fitted[PL.floor] = 1; plChanged();
+  toast(`Scale set: ${plFmt(f.bg.w)} × ${plFmt(f.bg.h)} m${f.bg.paper ? ` (about 1:${Math.round(f.bg.w / f.bg.paper[0])})` : ''}.`, 5000);
+}
+async function plBgTurn(f) {
+  const b = f.bg, blob = await photoBlob(b); if (!blob) { toast('The plan picture isn’t on this device yet.'); return; }
+  const img = await gnImage(blob), cv = document.createElement('canvas'); cv.width = img.height; cv.height = img.width;
+  const g = cv.getContext('2d'); g.translate(cv.width, 0); g.rotate(Math.PI / 2); g.drawImage(img, 0, 0);
+  const png = blob.type === 'image/png', nb = await plCanvasBlob(cv, png ? 'image/png' : 'image/jpeg', 0.9), id = uid(); await DB.set(phKey(id), nb);
+  plPush(); const cx = b.x + b.w / 2, cy = b.y + b.h / 2, fol = plBgFollowers(f);
+  fol.forEach(m => { const dx = m.x - cx, dy = m.y - cy; m.x = +(cx - dy).toFixed(3); m.y = +(cy + dx).toFixed(3); }); // a quarter turn clockwise, like the picture
+  Object.assign(b, {id, path: null, w: b.h, h: b.w, px: cv.width, py: cv.height, paper: b.paper && [b.paper[1], b.paper[0]]}); b.x = +(cx - b.w / 2).toFixed(4); b.y = +(cy - b.h / 2).toFixed(4);
+  PL.sel = {t: 'bg', id}; plChanged();
+}
+function plBgPanel(el, d, f, ed) {
+  const b = f.bg; if (!b) { PL.sel = null; return plPanel(); }
+  const items = HZ_T.flatMap(t => hzItems(d, t.k).filter(it => (it.sid || '').trim()).map(it => [it, t]));
+  if (PL.cal) { const room = PL.cal.mode === 'room'; el.innerHTML = `<div class="row" style="justify-content:space-between"><h3 style="margin:0">${room ? '📐 Scale from a room' : '📏 Scale from one distance'}</h3><button type="button" class="btn sm" data-pl="bgcalx">Cancel</button></div>
+    <p style="margin:6px 0 0">${room ? `<b>${PL.cal.pts.length ? 'Now tap the opposite corner' : 'Tap one corner of a room you measured'}</b> – inside corners of the walls, diagonally across the room. Zoom in first for accuracy. You’ll then type its width and length.` : `<b>${PL.cal.pts.length ? 'Now tap the other end.' : 'Tap one end of a distance you know'}</b> – a wall you measured, a dimension line or a grid line. Zoom in first for accuracy. You’ll then type the real distance.`}</p>`; return; }
+  const ratio = b.paper ? Math.round(b.w / b.paper[0]) : 0;
+  el.innerHTML = `<div class="row" style="justify-content:space-between"><h3 style="margin:0">📄 Background plan</h3>${ed ? '<button type="button" class="btn sm warn" data-pl="bgdel">Remove plan</button>' : ''}</div>
+   <p class="small" style="margin:4px 0 0">${esc(b.name)}${b.page ? ` · page ${b.page}${b.pages ? ' of ' + b.pages : ''}` : ''}${b.units ? ` · CAD units: ${esc(b.units)}` : ''}</p>
+   <p class="small" style="margin:4px 0 0">${b.scaled ? `<b style="color:#3c7d16">✓ To scale</b> – ${plFmt(b.w)} × ${plFmt(b.h)} m${b.calib && b.calib.mode === 'room' ? ` (from a room measured ${plFmt(b.calib.w)} × ${plFmt(b.calib.l)} m${b.calib.stretch ? '; width and length scaled separately' : ''})` : b.calib && b.calib.mode === 'dist' ? ` (from a ${plFmt(b.calib.d)} m distance)` : ratio && !(b.calib && b.calib.stretch) ? ` (about 1:${ratio} on the paper)` : ''}` : `<span class="gnwarn">Not to scale yet.</span> Use <b>Scale from a room</b>: tap two opposite corners of a room you measured and type its width and length.`}</p>
+   ${ed ? `<div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap;align-items:flex-end">
+     <button type="button" class="btn sm ${b.scaled ? '' : 'pri'}" data-pl="bgscaleroom">📐 Scale from a room</button><button type="button" class="btn sm" data-pl="bgscale">📏 From one distance</button>
+     ${b.paper ? `<label class="f" style="margin:0;width:150px">Drawing scale 1 :<input type="number" min="1" step="1" inputmode="numeric" data-plbg="ratio" value="${ratio || ''}" placeholder="100"></label>` : ''}
+     <button type="button" class="btn sm" data-pl="bgturn">⟳ Turn 90°</button>
+     <button type="button" class="btn sm" data-pl="bglock">${b.lock ? '🔓 Unlock' : '🔒 Lock in place'}</button>
+     <label class="f" style="margin:0;min-width:150px;flex:1">Fade<input type="range" min="15" max="100" step="5" data-plbg="op" value="${Math.round((b.op || 0.6) * 100)}"></label></div>
+     <p class="small muted" style="margin:6px 0 0">${b.lock ? 'Locked – it won’t move when you drag.' : 'Drag the plan to line it up with your sketch, then lock it.'} Trace rooms over it with <b>+ Room</b>, or just place the samples on it below.</p>` : ''}
+   <div style="margin-top:10px"><b class="small">Samples</b>${items.length ? `<div class="plsamples">${items.map(([it, t]) => { const placed = f.marks.some(m => m.ref === it.id); return `<span class="plsamp ${placed ? 'done' : ''}"><b>${esc(it.sid)}</b> <span class="muted">${esc(t.t.replace('ACM - ', ''))}</span>${ed ? (placed ? ` <button type="button" class="btn sm" data-pl="unplace" data-id="${esc(it.id)}">Remove marker</button>` : ` <button type="button" class="btn sm pri" data-pl="place" data-id="${esc(it.id)}">Place</button>`) : (placed ? ' ✓' : '')}</span>`; }).join('')}</div>` : '<p class="small muted" style="margin:4px 0 0">No samples with a Sample ID yet.</p>'}</div>`;
+}
+async function plBgAction(act, f) {
+  switch (act) {
+    case 'bgscale': case 'bgscaleroom': { PL.cal = {pts: [], mode: act === 'bgscaleroom' ? 'room' : 'dist'}; PL.place = null; plMenu(null); plDraw(); plPanel(); const w = $('#plwrap'), r = w && w.getBoundingClientRect(); if (r && (r.top < 0 || r.bottom > innerHeight)) w.scrollIntoView({block: 'center', behavior: 'smooth'}); return true; }
+    case 'bgcalx': PL.cal = null; plDraw(); plPanel(); return true;
+    case 'bgturn': await plBgTurn(f); return true;
+    case 'bglock': if (f.bg) { f.bg.lock = !f.bg.lock; touch(); plPanel(); } return true;
+    case 'bgdel': if (f.bg && await ask('Remove the background plan?', `Removes ${f.bg.name} from behind the sketch. Your rooms and sample markers stay.`, 'Remove', 1)) { plPush(); f.bg = null; PL.sel = null; PL.cal = null; plChanged(); } return true;
+  }
+  return false;
+}
+async function plPdfImages(d) { // background plans as data URLs for the survey PDF
+  const out = {};
+  for (const f of ((d.plan || {}).floors || [])) { const b = f.bg; if (!b) continue; const blob = await photoBlob(b); if (blob) out[b.id] = {url: await blobToDataUrl(blob), fmt: blob.type === 'image/png' ? 'PNG' : 'JPEG'}; }
+  return out;
+}
+document.addEventListener('change', e => {
+  const t = e.target; if (!P || !isHaz(P) || S.view !== 'plan') return;
+  if (t.matches('[data-plimport]') && t.files && t.files[0]) { const fl = t.files[0]; t.value = ''; plImport(fl); return; }
+  const f = plFloor(P.data), b = f.bg; if (!b || !t.dataset.plbg) return;
+  if (t.dataset.plbg === 'op') { b.op = Math.max(0.15, Math.min(1, +t.value / 100)); touch(); }
+  if (t.dataset.plbg === 'ratio' && b.paper) { const n = parseFloat(t.value); if (!(n > 0)) return; plPush(); plBgScale(f, b.x, b.y, b.paper[0] * n / b.w, b.paper[1] * n / b.h); b.calib = {mode: 'ratio', n}; PL.fitted[PL.floor] = 0; plFit(); PL.fitted[PL.floor] = 1; plChanged(); }
+});
+document.addEventListener('input', e => { const t = e.target; if (t.dataset && t.dataset.plbg === 'op' && P && isHaz(P)) { const b = plFloor(P.data).bg; if (b) { b.op = Math.max(0.15, Math.min(1, +t.value / 100)); plDraw(true); } } });
+// dropping a file anywhere on the floor plan page imports it (instead of the browser opening the file)
+['dragenter', 'dragover', 'dragleave', 'drop'].forEach(ev => document.addEventListener(ev, e => {
+  if (!$('#plwrap') || !P || !isHaz(P) || !canEdit(P) || !plHasFiles(e)) return; e.preventDefault(); const dz = $('#pldrop');
+  if (ev === 'dragenter' || ev === 'dragover') { e.dataTransfer.dropEffect = 'copy'; if (dz) dz.hidden = false; clearTimeout(PL.dropT); PL.dropT = setTimeout(() => { if (dz) dz.hidden = true; }, 400); }
+  if (ev === 'drop') { if (dz) dz.hidden = true; const fl = e.dataTransfer.files; if (fl && fl.length) plImport(fl[0]); }
+}));
 
 /* ================= GENERAL NOTES (PDF) =================
    Same header details as the Observation Report; typed notes and/or photos of handwritten notes
