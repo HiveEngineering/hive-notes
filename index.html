@@ -118,6 +118,13 @@ input:disabled,textarea:disabled,select:disabled{opacity:.85;background:transpar
 .gnpaper{position:relative;flex:0 0 auto;width:min(40vw,190px);padding:6px;background:#fff;border:1px solid var(--line);border-radius:4px;box-shadow:0 2px 6px rgba(0,0,0,.12)}.gnpaper canvas{display:block;width:100%;height:auto}
 .gnpaper .n{position:absolute;left:-8px;top:-8px;background:var(--blue);color:var(--navy);font-weight:700;border-radius:99px;min-width:24px;text-align:center;padding:1px 6px;font-size:13px}
 .gnwarn{color:#9a5b00;font-weight:700}
+.linkbtn{border:0;background:none;padding:0;font:inherit;color:inherit;text-decoration:underline;font-weight:700;cursor:pointer}
+.phlsite{border-top:4px solid var(--blue)}.gnhand{border-top:4px solid #C2D64A}
+.ophoto.miss{border-left:4px solid #d9822b}.ophoto.omit{opacity:.62;border-style:dashed}.ophoto.omit .th .n{background:var(--line)}.ophoto .th img{cursor:zoom-in}.phlm{overflow-wrap:anywhere;margin-top:4px}
+.phlmore{margin-top:8px}.phlmore summary{cursor:pointer;min-height:36px;display:flex;align-items:center;font-weight:700}.phlmore summary::before{content:'▸';margin-right:6px}.phlmore[open] summary::before{content:'▾'}.btn.off{opacity:.5;pointer-events:none}
+.phlpps{display:flex;flex-wrap:wrap;gap:8px 22px}.phlpp{display:grid;gap:2px;width:28px;height:36px;padding:3px;border:1px solid var(--muted);border-radius:3px;grid-template-columns:1fr}.phlpp.c4,.phlpp.c6{grid-template-columns:1fr 1fr}.phlpp i{background:var(--blue);border-radius:1px}
+.phlbig{background:var(--field);border-radius:10px;text-align:center;margin-bottom:6px}.phlbig img{max-width:100%;max-height:46vh;object-fit:contain;display:inline-block;vertical-align:middle;border-radius:8px}.phlbar{height:8px;border-radius:9px;background:var(--line);overflow:hidden}.phlbar i{display:block;height:100%;width:0;background:var(--blue)}
+@media (hover:none){.phlkey{display:none}}
 .hzcoc{border-left:4px solid var(--blue)}
 @media (max-width:560px){.gnpage{flex-direction:column;align-items:stretch}.gnpaper{width:68%;align-self:center}}
 .hzgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin:12px 0}
@@ -266,7 +273,7 @@ details>summary{cursor:pointer;font-weight:600;min-height:36px;display:flex;alig
 <script>
 {
 'use strict';
-const VERSION = '0.6.2';
+const VERSION = '0.7.0';
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -468,8 +475,8 @@ const Live = {
     n._local = false;
   },
   async uploadPhotos(n) { // observation photos go to the hn-photos bucket; the note keeps only the path
-    for (const p of n.data.photos || []) {
-      if (p.path) continue; const b = await DB.get(phKey(p.id)); if (!b) continue;
+    for (const p of [...(n.data.photos || []), ...(n.data.sitePhotos || [])]) {
+      if (p.path) continue; const raw = await DB.get(phKey(p.id)); if (!raw) continue; const b = await phlStamp(raw, p); // the cloud copy carries the date and location
       const path = `${n.owner}/${n.id}/${p.id}.jpg`;
       const {error} = await this.sb.storage.from('hn-photos').upload(path, b, {upsert: true, contentType: 'image/jpeg'});
       if (error) throw new Error('Photo upload failed: ' + error.message);
@@ -1275,10 +1282,7 @@ function obsDocxBody(d, o) {
   const tail = [];
   if (o.photos.length) {
     let ph = P('Site Sketch/Photos', 'AppendixHeading', '<w:jc w:val="left"/>');
-    o.photos.forEach(p => {
-      ph += `<w:p><w:pPr><w:keepNext/><w:spacing w:before="240" w:after="60"/><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:noProof/></w:rPr>${pic(p.rid, p.cx, p.cy, 'Photo ' + p.n)}</w:r></w:p>`;
-      ph += P(`Photo ${p.n}: ${obsDate(p.date)} – ${p.caption || ''}`.replace(/ – $/, ''), 'Caption', '<w:jc w:val="center"/>');
-    });
+    ph += phlDocx(o.photos, o.phl, pic, X);
     tail.push([SECT_ACOVER, cover('A', 'Photographs')], [SECT_PHOTOS, ph]);
   }
   if (o.attachB) tail.push([SECT_BCOVER, cover('B', o.attachBTitle || 'Air Monitoring Results') + EMPTY]);
@@ -1302,7 +1306,6 @@ async function obsDocx(d, o, unzip, zip) {
 }
 
 /* ================= OBSERVATION REPORTS (Word only) ================= */
-const OBS_MAX_PHOTOS = 60;
 const nowHM = () => { const d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
 const initials = name => String(name || '').split(/\s+/).filter(Boolean).map(w => w[0].toUpperCase()).join('').slice(0, 3);
 const staffLabel = s => s ? `${s.full_name} (${initials(s.full_name)})` : '';
@@ -1338,7 +1341,7 @@ function newObs(from) {
     entries: [{id: uid(), time: nowHM(), text: ''}],
     equipment: from ? (f.equipment || []) : [],
     crew: from ? (f.crew || []).map(r => ({...r})) : [{role: 'Supervisor(s)', name: '', contact: ''}, {role: 'No. Labourers', name: '', contact: ''}, {role: 'No. Operators', name: '', contact: ''}],
-    workPlanned: '', ppe: '', security: '', wasteWhere: '', wasteSecure: '', air: [], actions: '', photos: [],
+    workPlanned: '', ppe: '', security: '', wasteWhere: '', wasteSecure: '', air: [], actions: '', photos: [], phl: phlNewOpts(from ? f : null),
     authorName: LS.get('obsAuthorName:' + me.id) || me.full_name, authorTitle: LS.get('obsAuthorTitle:' + me.id) || me.title || '',
     reviewerName: keep('reviewerName'), reviewerTitle: keep('reviewerTitle'), attachB: from ? f.attachB !== false : true, attachBTitle: keep('attachBTitle') || 'Air Monitoring Results', sign: null
   };
@@ -1365,11 +1368,11 @@ function viewObs(app) {
     <h1>${esc(d.location || 'New observation report')}</h1><div class="row small muted"><span class="chip ${c}">${t}</span>${d.projectNo ? esc(d.projectNo) + ' · ' : ''}${d.date ? esc(obsDate(d.date)) + ' · ' : ''}${esc((staffById(n.owner) || {}).full_name || '')}${n.submitted_at ? ' · submitted ' + fmtDT(n.submitted_at) : ''}${n.emailed_at ? ' · emailed' : ''}${n.reviewed_at ? ' · reviewed ' + fmtDT(n.reviewed_at) : ''}</div></div>
     <div class="row">${obsActions(n)}</div></div>
   ${!ed && n.status !== 'draft' ? `<div class="band small">This report has been submitted and is read-only.${n.owner === S.me.id && n.status === 'submitted' ? ' Use “Reopen to edit” to change it and send it again.' : ''}</div>` : ''}
-  <div class="steps" role="tablist">${['Report info', 'Observations', `Photos (${(d.photos || []).length})`, ed ? 'Review &amp; send' : 'Summary'].map((l, i) => `<button class="${step === i + 1 ? 'on' : ''}" data-step="${i + 1}">${i + 1} · ${l}</button>`).join('')}</div>
-  <form id="pform" onsubmit="return false">${step === 1 ? obsStepInfo(n, ed) : step === 2 ? obsStepBody(n, ed) : step === 3 ? obsStepPhotos(n, ed) : obsStepSend(n, ed)}</form>`;
+  <div class="steps" role="tablist">${['Report info', 'Observations', `Photos (${phlIn(n).length})`, ed ? 'Review &amp; send' : 'Summary'].map((l, i) => `<button class="${step === i + 1 ? 'on' : ''}" data-step="${i + 1}">${i + 1} · ${l}</button>`).join('')}</div>
+  <form id="pform" onsubmit="return false">${step === 1 ? obsStepInfo(n, ed) : step === 2 ? obsStepBody(n, ed) : step === 3 ? phlStep(n, ed) : obsStepSend(n, ed)}</form>`;
   if (!ed) $$('#pform input,#pform select,#pform textarea').forEach(i => { if (!i.matches('[data-keep]')) i.disabled = true; });
   $$('#pform textarea').forEach(autoGrow);
-  if (step === 3) { fillThumbs(); if (ed) dropZone(); }
+  if (step === 3) fillThumbs();
   if (step === 4) initPads(ed);
 }
 function obsActions(n) {
@@ -1420,22 +1423,11 @@ function obsStepBody(n, ed) {
    <p class="small muted">Sections left empty are left out of the report, and the numbering adjusts.</p>
    <div class="row" style="justify-content:space-between"><button type="button" class="btn" data-step="1">← Report info</button><button type="button" class="btn pri" data-step="3">Next: photos →</button></div>`;
 }
-function obsStepPhotos(n, ed) {
-  const ph = n.data.photos || [];
-  return `<div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Photographs (Attachment A)</h2><span class="muted small">${ph.length} of ${OBS_MAX_PHOTOS}</span></div>
-   ${ed ? `<div id="odrop" class="drop"><b>Drag photos here</b><span class="muted small">or</span><div class="row" style="justify-content:center"><label class="btn pri">📷 Take photo<input type="file" accept="image/*" capture="environment" data-ophoto hidden></label><label class="btn">Choose photos<input type="file" accept="image/*" multiple data-ophoto hidden></label></div></div>` : ''}
-   ${ph.length ? `<div class="ophotos">${ph.map((p, i) => `<div class="ophoto"><div class="th"><img data-thumb="${esc(p.id)}" alt="Photo ${i + 1}"><span class="n">${i + 1}</span></div>
-     <div class="grow"><label class="f" style="margin:0">Caption<input type="text" data-ph="${i}" value="${esc(p.caption || '')}" placeholder="e.g. Containment chamber set-up in the right-wing offices."></label>
-     <div class="row" style="gap:8px;margin-top:6px"><label class="f" style="margin:0;max-width:170px">Date<input type="date" data-phd="${i}" value="${esc(p.date || '')}"></label>
-     ${ed ? `<span class="row" style="gap:4px;margin-top:20px"><button type="button" class="btn sm" data-act="ophup" data-i="${i}" ${i ? '' : 'disabled'} aria-label="Move up">↑</button><button type="button" class="btn sm" data-act="ophdown" data-i="${i}" ${i < ph.length - 1 ? '' : 'disabled'} aria-label="Move down">↓</button><button type="button" class="btn sm warn" data-act="ophdel" data-i="${i}">Remove</button></span>` : ''}
-     ${p.path || S.mode === 'demo' ? '' : '<span class="small muted" style="margin-top:20px">Not uploaded yet</span>'}</div></div></div>`).join('')}</div>` : '<p class="muted small">No photos yet. They go on the Attachment A pages, two to a page, with “Photo n: date – caption” under each.</p>'}</div>
-   <div class="row" style="justify-content:space-between"><button type="button" class="btn" data-step="2">← Observations</button><button type="button" class="btn pri" data-step="4">Next: review →</button></div>`;
-}
 function obsStepSend(n, ed) {
   const d = n.data, pr = obsProblems(n), pm = staffById(n.pm), list = mailList('observation');
   return `<div class="grid2"><div class="card"><h2 style="margin-top:0">${ed ? 'Before you send' : 'Summary'}</h2>
     ${ed ? (pr.length ? `<ul class="check">${pr.map(([s, m]) => `<li class="no">✕ ${esc(m)} <button type="button" class="btn sm" data-step="${s}">Go to page ${s}</button></li>`).join('')}</ul>` : '<p style="color:#3c7d16;font-weight:700">✓ Everything needed is filled in and signed.</p>') : ''}
-    <p class="small">${(d.entries || []).reduce((a, e) => a + obsLines(e.text).length, 0)} observations · ${(d.photos || []).length} photos · ${(d.air || []).length} air samples · ${obsLines(d.actions).length} action items</p>
+    <p class="small">${(d.entries || []).reduce((a, e) => a + obsLines(e.text).length, 0)} observations · ${phlIn(n).length} photos${phlIn(n).filter(p => !(p.caption || '').trim()).length ? ` (${phlIn(n).filter(p => !(p.caption || '').trim()).length} without a description)` : ''} · ${(d.air || []).length} air samples · ${obsLines(d.actions).length} action items</p>
     <button type="button" class="btn" data-act="word" data-keep>${ed ? 'Preview in Word' : 'Download Word report'}</button></div>
    <div class="card"><h2 style="margin-top:0">Send to</h2><p><b>${pm ? esc(pm.full_name) : 'No project manager chosen'}</b>${pm ? `<br><span class="muted">${esc(pm.email)}</span>` : ''}</p>
     ${list.length ? `<p class="small"><b>Also sent to:</b> ${list.map(esc).join(', ')}</p>` : ''}
@@ -1464,19 +1456,6 @@ async function shrinkToBlob(file, max = 1600, q = 0.82) {
     return {blob, w: c.width, h: c.height};
   } finally { URL.revokeObjectURL(url); }
 }
-async function addObsPhotos(files) {
-  const imgs = [...files].filter(f => /^image\//.test(f.type) || /\.(jpe?g|png|heic|webp|gif)$/i.test(f.name || ''));
-  if (!imgs.length) { toast('Those files aren’t photos.'); return; }
-  const room = OBS_MAX_PHOTOS - (P.data.photos || []).length; if (room <= 0) { toast(`Up to ${OBS_MAX_PHOTOS} photos per report.`); return; }
-  const list = imgs.slice(0, room); if (imgs.length > room) toast(`Only ${room} more photo${room > 1 ? 's' : ''} fit (up to ${OBS_MAX_PHOTOS}).`);
-  P.data.photos = P.data.photos || []; toast(`Adding ${list.length} photo${list.length > 1 ? 's' : ''}…`, 1500);
-  for (const f of list) {
-    try { const {blob, w, h} = await shrinkToBlob(f), id = uid(); await DB.set(phKey(id), blob);
-      P.data.photos.push({id, caption: '', date: P.data.date || today(), at: new Date().toISOString(), w, h}); }
-    catch (e) { toast(e.message || String(e)); }
-  }
-  touch(); const y = scrollY; render(); scrollTo(0, y);
-}
 async function photoBlob(p) {
   const b = await DB.get(phKey(p.id)); if (b) return b;
   if (S.mode === 'live' && p.path && S.online) { const {data, error} = await Live.sb.storage.from('hn-photos').download(p.path); if (!error && data) { await DB.set(phKey(p.id), data); return data; } }
@@ -1484,16 +1463,10 @@ async function photoBlob(p) {
 }
 async function fillThumbs() {
   for (const img of $$('img[data-thumb]')) {
-    const id = img.dataset.thumb, p = (P.data.photos || []).find(x => x.id === id); if (!p) continue;
+    const id = img.dataset.thumb, p = [...(P.data.photos || []), ...(P.data.sitePhotos || [])].find(x => x.id === id); if (!p) continue;
     if (!PH_URL[id]) { const b = await photoBlob(p); if (b) PH_URL[id] = URL.createObjectURL(b); }
     if (PH_URL[id]) img.src = PH_URL[id]; else img.alt = S.online ? 'Photo not found' : 'Photo not on this device (offline)';
   }
-}
-function dropZone() {
-  const z = $('#odrop'); if (!z) return;
-  ['dragenter', 'dragover'].forEach(ev => z.addEventListener(ev, e => { e.preventDefault(); z.classList.add('over'); }));
-  ['dragleave', 'drop'].forEach(ev => z.addEventListener(ev, e => { e.preventDefault(); z.classList.remove('over'); }));
-  z.addEventListener('drop', e => { const f = e.dataTransfer && e.dataTransfer.files; if (f && f.length) addObsPhotos(f); });
 }
 async function removeObsPhoto(i) {
   const p = P.data.photos[i]; P.data.photos.splice(i, 1); touch();
@@ -1525,18 +1498,11 @@ async function sigForWord(dataUrl) { // crop the drawn signature to the ink, kee
 async function obsWord(n) {
   const d = n.data, EMU = 914400;
   await ensureFflate();
-  const template = await obsTemplate(), images = [], photos = [], missing = [];
-  for (const [i, p] of (d.photos || []).entries()) {
-    const b = await photoBlob(p); if (!b) { missing.push(i + 1); continue; }
-    const W = 5.6 * EMU, Hmax = 3.45 * EMU; let cx = W, cy = W * (p.h || 3) / (p.w || 4); if (cy > Hmax) { cy = Hmax; cx = Hmax * (p.w || 4) / (p.h || 3); }
-    const rid = 'rIdHnP' + (i + 1); images.push({rid, name: `hn-photo-${i + 1}.jpeg`, bytes: new Uint8Array(await b.arrayBuffer())});
-    photos.push({rid, cx: Math.round(cx), cy: Math.round(cy), n: photos.length + 1, caption: p.caption, date: p.date || d.date});
-  }
-  if (missing.length) throw new Error(`Photo${missing.length > 1 ? 's' : ''} ${missing.join(', ')} ${missing.length > 1 ? 'aren’t' : 'isn’t'} on this device${S.online ? ' or in the cloud' : ' – go online to download them'}.`);
+  const template = await obsTemplate(), images = [], photos = (await phlReady(n)).map(x => { const rid = 'rIdHnP' + x.n; images.push({rid, name: `hn-photo-${x.n}.jpeg`, bytes: x.bytes}); return {...x, rid}; });
   let sig = null;
   if (d.sign && d.sign.sig) { const s = await sigForWord(d.sign.sig); if (s) { const h = Math.min(0.6 * EMU, (1.9 * EMU) * s.h / s.w), w = h * s.w / s.h; images.push({rid: 'rIdHnSig', name: 'hn-signature.png', bytes: s.bytes}); sig = {rid: 'rIdHnSig', cx: Math.round(w), cy: Math.round(h)}; } }
   const pm = staffById(n.pm);
-  const bytes = await obsDocx(d, {template, images, photos, sig, attachB: d.attachB !== false, attachBTitle: d.attachBTitle,
+  const bytes = await obsDocx(d, {template, images, photos, phl: phlOpts(d), sig, attachB: d.attachB !== false, attachBTitle: d.attachBTitle,
     authorName: (d.authorName || '').trim() || (staffById(n.owner) || {}).full_name || '', authorTitle: d.authorTitle || '',
     reviewerName: (d.reviewerName || '').trim() || (pm ? pm.full_name : ''), reviewerTitle: (d.reviewerTitle || '').trim() || (pm && pm.title) || '',
     title: `Site Observation Report – ${d.projectNo || ''}`}, fflate.unzipSync, fflate.zipSync);
@@ -1583,14 +1549,12 @@ document.addEventListener('input', e => {
   const t = e.target; if (!P || !isObs(P) || S.view !== 'plan' || !t.closest('#pform')) return;
   if (t.dataset.oe != null) { P.data.entries[+t.dataset.oe][t.dataset.k] = t.value; touch(); }
   else if (t.dataset.ot) { P.data[t.dataset.ot][+t.dataset.i][t.dataset.k] = t.value; touch(); }
-  else if (t.dataset.phd != null) { P.data.photos[+t.dataset.phd].date = t.value; touch(); }
   if (t.dataset.remember) LS.set(t.dataset.remember + ':' + S.me.id, t.value);
   if (t.dataset.f === 'reviewerName' || t.dataset.f === 'reviewerTitle') P.data._revAuto = false;
   if (t.dataset.f === 'location') { const h = $('h1'); if (h) h.textContent = t.value || 'New observation report'; }
 });
 document.addEventListener('change', e => {
   const t = e.target; if (!P || !isObs(P) || S.view !== 'plan' || !t.closest('#pform')) return;
-  if (t.matches('[data-ophoto]') && t.files && t.files.length) { const f = [...t.files]; t.value = ''; addObsPhotos(f); }
   if (t.matches('[data-addper]') && t.value) { const s = staffById(t.value), cur = (P.data.personnel || '').trim(); if (s && !cur.includes(s.full_name)) { P.data.personnel = (cur ? cur + ', ' : '') + staffLabel(s); const i = $('[data-f=personnel]'); if (i) i.value = P.data.personnel; touch(); } t.value = ''; }
   if (t.matches('[data-pm]')) { reviewerFromPm(); touch(); }
   if (t.dataset.f === 'attachB') render();
@@ -1603,8 +1567,6 @@ async function obsClick(act, a, i) {
     case 'obsentrydel': if (!obsLines(P.data.entries[i].text).length || await ask('Remove time entry?', 'Remove this time and its observations?', 'Remove', 1)) { P.data.entries.splice(i, 1); touch(); render(); } return true;
     case 'obsrowadd': { const k = a.dataset.t, blank = {equipment: {type: '', qty: ''}, crew: {role: '', name: '', contact: ''}, air: {id: '', location: '', wind: '', result: ''}}[k]; P.data[k] = P.data[k] || []; P.data[k].push(blank); touch(); render(); setTimeout(() => { const l = $$(`[data-ot="${k}"]`); const f = l[l.length - Object.keys(blank).length]; if (f) f.focus(); }, 50); return true; }
     case 'obsrowdel': P.data[a.dataset.t].splice(i, 1); touch(); render(); return true;
-    case 'ophup': case 'ophdown': { const ph = P.data.photos, j = act === 'ophup' ? i - 1 : i + 1; if (j < 0 || j >= ph.length) return true; [ph[i], ph[j]] = [ph[j], ph[i]]; touch(); const y = scrollY; render(); scrollTo(0, y); return true; }
-    case 'ophdel': if (await ask('Remove photo?', 'Remove this photo from the report?', 'Remove', 1)) { await removeObsPhoto(i); const y = scrollY; render(); scrollTo(0, y); } return true;
     case 'word': obsWordAction(P); return true;
     case 'obssubmit': submitObs(); return true;
   }
@@ -1801,10 +1763,10 @@ function hzSend(n, ed) {
     <p class="muted small">The PDF (one data sheet per room, building information and the photo log) is emailed to the PM, with a copy to you${list.length ? ' and the HazMat email list' : ''}. Offline, it waits on this device and sends itself later.</p></div></div>
    ${ed ? `<div class="sticky-actions"><button type="button" class="btn" data-hzgo="hub">← Survey</button><button type="button" class="btn pri" data-act="hzsubmit" ${pr.length ? 'disabled' : ''}>Submit to PM</button></div>` : ''}`;
 }
-async function hzAddPhotos(files, ref) {
+async function hzAddPhotos(files, ref, cam) {
   const d = P.data, it = HZ_T.flatMap(t => hzItems(d, t.k)).find(x => x.id === ref); if (!it) return;
   for (const f of [...files].filter(f => /^image\//.test(f.type) || /\.(jpe?g|png|heic|webp)$/i.test(f.name || ''))) {
-    try { const {blob, w, h} = await shrinkToBlob(f), id = uid(); await DB.set(phKey(id), blob); d.photos.push({id, ref, room: it.room, caption: '', date: today(), at: new Date().toISOString(), w, h}); }
+    try { const n = P, m = await phlMeta(f), {blob, w, h} = await shrinkToBlob(f), id = uid(); await DB.set(phKey(id), blob); const p = {id, ref, room: it.room, caption: '', date: today(), at: new Date().toISOString(), w, h, ...m}; d.photos.push(p); if (cam && !phlHas(p) && LS.get('phlloc') !== '0') phlLocate(n, p); }
     catch (e) { toast(e.message || String(e)); }
   }
   touch(); const y = scrollY; render(); scrollTo(0, y);
@@ -1875,16 +1837,16 @@ async function hzPdf(n) {
   const photos = d.photos || [];
   if (photos.length) {
     const all = HZ_T.flatMap(t => hzItems(d, t.k).map(it => [it, t]));
-    const cw = (W - 2 * M - 16) / 2, ch = 205; let i = 0;
+    const cw = (W - 2 * M - 16) / 2, ch = 194; let i = 0;
     for (const p of photos) {
       if (i % 6 === 0) { doc.addPage(); head(); doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(...navy); doc.text('PHOTO LOG', M, 72); }
-      const col = i % 2, row = Math.floor((i % 6) / 2), x = M + col * (cw + 16), y = 82 + row * (ch + 22);
-      const b2 = await photoBlob(p); const [it, t] = all.find(([x]) => x.id === p.ref) || [{}, {}];
+      const col = i % 2, row = Math.floor((i % 6) / 2), x = M + col * (cw + 16), y = 82 + row * (ch + 33);
+      const small = await phlSmall(p, 1000), b2 = small && small.blob; const [it, t] = all.find(([x]) => x.id === p.ref) || [{}, {}];
       if (b2) { const url = await new Promise(res => { const f = new FileReader(); f.onload = () => res(f.result); f.readAsDataURL(b2); }); const k = Math.min(cw / (p.w || 4), ch / (p.h || 3)); const w = (p.w || 4) * k, h = (p.h || 3) * k; doc.addImage(url, 'JPEG', x + (cw - w) / 2, y + (ch - h) / 2, w, h, 'hzp' + p.id, 'FAST'); }
       else { doc.setDrawColor(200); doc.rect(x, y, cw, ch); doc.setFontSize(8); doc.text('Photo not on this device', x + cw / 2, y + ch / 2, {align: 'center'}); }
       doc.setFont('helvetica', 'normal'); doc.setFontSize(7.8); doc.setTextColor(...navy);
       const cap = `Photo ${i + 1}: ${hzRoomName(d, p.room)} – ${t.t || ''}${it.sid ? ' – ' + it.sid : ''}${(it.desc || it.loc || it.item || it.fixture || it.equip || it.product) ? ' – ' + (it.desc || it.loc || it.item || it.fixture || it.equip || it.product) : ''}`;
-      doc.text(doc.splitTextToSize(tx(cap), cw).slice(0, 2), x, y + ch + 10); i++;
+      const cl = doc.splitTextToSize(tx(cap), cw).slice(0, 2); doc.text(cl, x, y + ch + 10); if (phlHas(p)) { doc.setFontSize(7); doc.setTextColor(90, 105, 112); doc.text(tx(phlGps(p) + (phlAlt(p) ? `, elev. ${phlAlt(p)}` : '')), x, y + ch + 10 + cl.length * 9); } i++;
     }
   }
   const pages = doc.getNumberOfPages();
@@ -1922,7 +1884,7 @@ document.addEventListener('input', e => {
 document.addEventListener('change', e => {
   const t = e.target; if (!P || !isHaz(P) || S.view !== 'plan' || !t.closest('#pform')) return; const d = P.data;
   if (t.matches('[data-hzroom]')) { LS.set('hzroom:' + P.id, t.value); render(); }
-  else if (t.matches('[data-hzphoto]') && t.files && t.files.length) { const f = [...t.files]; t.value = ''; hzAddPhotos(f, t.dataset.hzphoto); }
+  else if (t.matches('[data-hzphoto]') && t.files && t.files.length) { const f = [...t.files], cam = t.hasAttribute('capture'); t.value = ''; hzAddPhotos(f, t.dataset.hzphoto, cam); }
   else if (t.matches('[data-hzassess]')) { const s = new Set(d.assess || []); t.checked ? s.add(t.dataset.hzassess) : s.delete(t.dataset.hzassess); d.assess = HZ_ASSESS.map(a => a[0]).filter(k => s.has(k)); touch(); }
   else if (t.matches('[data-hzbc]')) { const k = t.dataset.hzbc, s = new Set(d.building[k] || []); t.checked ? s.add(t.value) : s.delete(t.value); d.building[k] = [...s]; touch(); }
   else if (t.matches('[data-hzds]')) { const r = hzRoom(d); if (r) { const ri = d.roomInfo[r] = d.roomInfo[r] || {}; ri.ds = ri.ds || {}; ri.ds[t.dataset.hzds] = t.checked; touch(); } }
@@ -2719,8 +2681,8 @@ document.addEventListener('input', e => { const t = e.target; if (t.dataset && t
 }));
 
 /* ================= GENERAL NOTES (PDF) =================
-   Same header details as the Observation Report; typed notes and/or photos of handwritten notes
-   (each page can be turned so it fills the paper); one signature (the person submitting). */
+   Same header details as the Observation Report; typed notes, pictures of handwritten notes (d.photos – one page each,
+   can be turned to fill the paper) and site photos (d.sitePhotos – the photo log); one signature (the person submitting). */
 const isGn = n => n && n.section === 'notes';
 const GN_MAX_PAGES = 40;
 const GN_FOOT_PNG = 'data:image/png;base64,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';
@@ -2739,9 +2701,9 @@ function viewGnList(app) {
   ${S.me.is_pm || isAdmin() ? `<button class="tab ${tab === 'review' ? 'on' : ''}" data-go="gnlist" data-p="review">Sent to me (${sets.review.filter(n => n.status === 'submitted').length})</button>` : ''}
   ${isAdmin() ? `<button class="tab ${tab === 'all' ? 'on' : ''}" data-go="gnlist" data-p="all">All notes</button>` : ''}</div>
   <input type="search" id="gq" placeholder="Search location, project number, contractor, person" value="${esc(LS.get('gnq') || '')}" style="max-width:420px">
-  <div class="list" style="margin-top:10px">${shown.length ? shown.map(n => { const [c, t] = noteLabel(n); const o = staffById(n.owner), p = staffById(n.pm), d = n.data || {}, pg = (d.photos || []).length;
+  <div class="list" style="margin-top:10px">${shown.length ? shown.map(n => { const [c, t] = noteLabel(n); const o = staffById(n.owner), p = staffById(n.pm), d = n.data || {}, pg = (d.photos || []).length, sp = (d.sitePhotos || []).filter(p => !p.omit).length;
     return `<button class="item" data-go="plan" data-p="${esc(n.id)}"><div class="grow"><div class="t">${esc(n.title || 'New general notes')}${n.project_no ? ' · ' + esc(n.project_no) : ''}</div>
-    <div class="muted small">${d.date ? esc(obsDate(d.date)) : ''}${pg ? ` · ${pg} page${pg > 1 ? 's' : ''} of handwritten notes` : ''}${tab !== 'mine' && o ? ' · by ' + esc(o.full_name) : ''}${p ? ' · PM ' + esc(p.full_name) : ''} · ${fmtDT(n.updated_at)}</div>${n.email_error && n._queued ? `<div class="err small">${esc(n.email_error)}</div>` : ''}</div><span class="chip ${c}">${t}</span></button>`; }).join('')
+    <div class="muted small">${d.date ? esc(obsDate(d.date)) : ''}${pg ? ` · ${pg} page${pg > 1 ? 's' : ''} of handwritten notes` : ''}${sp ? ` · ${sp} site photo${sp > 1 ? 's' : ''}` : ''}${tab !== 'mine' && o ? ' · by ' + esc(o.full_name) : ''}${p ? ' · PM ' + esc(p.full_name) : ''} · ${fmtDT(n.updated_at)}</div>${n.email_error && n._queued ? `<div class="err small">${esc(n.email_error)}</div>` : ''}</div><span class="chip ${c}">${t}</span></button>`; }).join('')
     : `<div class="empty">${tab === 'mine' ? 'No general notes yet. Start with “New general notes”.' : 'Nothing here.'}</div>`}</div>`;
   $('#gq').oninput = e => { LS.set('gnq', e.target.value); const pos = e.target.selectionStart; viewGnList(app); const i = $('#gq'); i.focus(); i.setSelectionRange(pos, pos); };
 }
@@ -2749,7 +2711,7 @@ function viewGnList(app) {
 function newGn(from) {
   const id = uid(), now = new Date().toISOString(), f = from ? clone(from.data) : {}, me = S.me, keep = k => (from ? f[k] : '') || '';
   const data = {projectNo: keep('projectNo'), date: today(), time: nowHM(), location: keep('location'), personnel: keep('personnel') || staffLabel(me),
-    prime: keep('prime'), contractor: keep('contractor'), weather: '', notes: '', photos: [],
+    prime: keep('prime'), contractor: keep('contractor'), weather: '', notes: '', photos: [], sitePhotos: [], phl: phlNewOpts(from ? f : null),
     authorName: LS.get('obsAuthorName:' + me.id) || me.full_name, authorTitle: LS.get('obsAuthorTitle:' + me.id) || me.title || '', sign: null};
   const n = {id, section: 'notes', kind: 'general_notes', owner: me.id, pm: from ? from.pm : null, status: 'draft', title: data.location, project_no: data.projectNo, data, created_at: now, updated_at: now, _dirty: true, _local: true};
   S.notes[id] = n; saveNotes(); LS.set('step:' + id, '1'); go('plan', id);
@@ -2761,25 +2723,26 @@ function gnProblems(n) {
   if (!d.date) out.push([1, 'Date']);
   if (!(d.location || '').trim()) out.push([1, 'Location']);
   if (!n.pm) out.push([1, 'Project manager']);
-  if (!(d.notes || '').trim() && !(d.photos || []).length) out.push([2, 'Type your notes or add a photo of your handwritten notes']);
-  if (!(d.authorName || '').trim()) out.push([3, 'Your name as it appears on the notes']);
-  if (!(d.sign && d.sign.sig)) out.push([3, 'Your signature']);
+  if (!(d.notes || '').trim() && !(d.photos || []).length && !phlIn(n).length) out.push([2, 'Type your notes, or add a picture of your handwritten notes or a site photo']);
+  if (!(d.authorName || '').trim()) out.push([4, 'Your name as it appears on the notes']);
+  if (!(d.sign && d.sign.sig)) out.push([4, 'Your signature']);
   return out;
 }
 
 function viewGn(app) {
   const n = P, d = n.data, ed = canEdit(n), [c, t] = noteLabel(n);
-  let step = Number(LS.get('step:' + n.id) || 1); if (step > 3) step = 3;
+  let step = Number(LS.get('step:' + n.id) || 1); if (step > 4) step = 4;
   app.innerHTML = `<div class="row" style="justify-content:space-between;align-items:flex-start"><div><button class="btn sm" data-go="gnlist">← General notes</button>
     <h1>${esc(d.location || 'New general notes')}</h1><div class="row small muted"><span class="chip ${c}">${t}</span>${d.projectNo ? esc(d.projectNo) + ' · ' : ''}${d.date ? esc(obsDate(d.date)) + ' · ' : ''}${esc((staffById(n.owner) || {}).full_name || '')}${n.submitted_at ? ' · submitted ' + fmtDT(n.submitted_at) : ''}${n.emailed_at ? ' · emailed' : ''}${n.reviewed_at ? ' · reviewed ' + fmtDT(n.reviewed_at) : ''}</div></div>
     <div class="row">${gnActions(n)}</div></div>
   ${!ed && n.status !== 'draft' ? `<div class="band small">These notes have been submitted and are read-only.${n.owner === S.me.id && n.status === 'submitted' ? ' Use “Reopen to edit” to change them and send them again.' : ''}</div>` : ''}
-  <div class="steps" role="tablist">${['Report info', `Notes${(d.photos || []).length ? ` (${d.photos.length} page${d.photos.length > 1 ? 's' : ''})` : ''}`, ed ? 'Sign &amp; send' : 'Summary'].map((l, i) => `<button class="${step === i + 1 ? 'on' : ''}" data-step="${i + 1}">${i + 1} · ${l}</button>`).join('')}</div>
-  <form id="pform" onsubmit="return false">${step === 1 ? obsStepInfo(n, ed).replace('Next: observations →', 'Next: notes →').replace('Project manager (reviewer)', 'Project manager') : step === 2 ? gnStepNotes(n, ed) : gnStepSend(n, ed)}</form>`;
+  <div class="steps" role="tablist">${['Report info', `📝 Notes${(d.photos || []).length ? ` (${d.photos.length} page${d.photos.length > 1 ? 's' : ''})` : ''}`, `📷 Site photos${phlIn(n).length ? ` (${phlIn(n).length})` : ''}`, ed ? 'Sign &amp; send' : 'Summary'].map((l, i) => `<button class="${step === i + 1 ? 'on' : ''}" data-step="${i + 1}">${i + 1} · ${l}</button>`).join('')}</div>
+  <form id="pform" onsubmit="return false">${step === 1 ? obsStepInfo(n, ed).replace('Next: observations →', 'Next: notes →').replace('Project manager (reviewer)', 'Project manager') : step === 2 ? gnStepNotes(n, ed) : step === 3 ? phlStep(n, ed) : gnStepSend(n, ed)}</form>`;
   if (!ed) $$('#pform input,#pform select,#pform textarea').forEach(i => { if (!i.matches('[data-keep]')) i.disabled = true; });
   $$('#pform textarea').forEach(t => { if (!t.matches('[data-f=notes]')) autoGrow(t); else { t.style.height = 'auto'; t.style.height = Math.max(260, Math.min(t.scrollHeight + 2, 900)) + 'px'; } });
   if (step === 2) { gnThumbs(); if (ed) gnDropZone(); }
-  if (step === 3) initPads(ed);
+  if (step === 3) fillThumbs();
+  if (step === 4) initPads(ed);
 }
 function gnActions(n) {
   const out = [];
@@ -2795,25 +2758,26 @@ function gnActions(n) {
 function gnFit(p) { const t = (p.rot || 0) % 180 ? [p.h || 3, p.w || 4] : [p.w || 4, p.h || 3], k = Math.min(GN_BOX[0] / t[0], GN_BOX[1] / t[1]); return (t[0] * k * t[1] * k) / (GN_BOX[0] * GN_BOX[1]); }
 function gnStepNotes(n, ed) {
   const d = n.data, ph = d.photos || [];
-  return `<div class="card"><h2 style="margin-top:0">Typed notes</h2><p class="small muted">Type straight into the box. A blank line starts a new paragraph; lines starting with “-” become bullets. Leave it empty if you are only adding photos of handwritten notes.</p>
+  return `<div class="card"><h2 style="margin-top:0">⌨️ Typed notes</h2><p class="small muted">Type straight into the box. A blank line starts a new paragraph; lines starting with “-” become bullets. Leave it empty if you are only adding pictures of handwritten notes.</p>
     <textarea data-f="notes" rows="12" placeholder="Arrived on site 8:15 am. Met the site super, Joe Parsons…">${esc(d.notes || '')}</textarea></div>
-   <div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Handwritten notes</h2><span class="muted small">${ph.length} of ${GN_MAX_PAGES} pages</span></div>
-    <p class="small muted">Take a photo of each page, or add scans. Each one gets its own page in the PDF, as large as it fits. Use ⟲ ⟳ to turn a picture so it reads the right way and fills the most paper.</p>
-    ${ed ? `<div id="gdrop" class="drop"><b>Drag pictures here</b><span class="muted small">or</span><div class="row" style="justify-content:center"><label class="btn pri">📷 Take photo<input type="file" accept="image/*" capture="environment" data-gphoto hidden></label><label class="btn">Choose pictures<input type="file" accept="image/*" multiple data-gphoto hidden></label></div></div>` : ''}
+   <div class="card gnhand"><div class="row" style="justify-content:space-between"><h2 style="margin:0">📝 Handwritten notes</h2><span class="muted small">${ph.length} of ${GN_MAX_PAGES} pages</span></div>
+    <p class="small" style="margin:4px 0 0"><b>Pictures of your field book or paper notes only.</b> Photos of the site go on the <button type="button" class="linkbtn" data-step="3">📷 Site photos page</button>.</p>
+    <p class="small muted">Take a picture of each page, or add scans. Each one gets its own page in the PDF, as large as it fits. Use ⟲ ⟳ to turn a picture so it reads the right way and fills the most paper.</p>
+    ${ed ? `<div id="gdrop" class="drop"><b>Drag pictures of your notes here</b><span class="muted small">or</span><div class="row" style="justify-content:center"><label class="btn pri">📝 Take picture of notes<input type="file" accept="image/*" capture="environment" data-gphoto hidden></label><label class="btn">Add pages of notes<input type="file" accept="image/*" multiple data-gphoto hidden></label></div></div>` : ''}
     ${ph.length ? `<div class="gnpages">${ph.map((p, i) => { const fit = gnFit(p), alt = gnFit({...p, rot: (p.rot || 0) + 90});
       return `<div class="gnpage"><div class="gnpaper"><canvas data-gthumb="${esc(p.id)}" width="360" height="${Math.round(360 * GN_BOX[1] / GN_BOX[0])}"></canvas><span class="n">${i + 1}</span></div>
       <div class="grow"><div class="row" style="gap:6px;flex-wrap:wrap">${ed ? `<button type="button" class="btn sm" data-act="gnrot" data-i="${i}" data-d="-90" aria-label="Turn left">⟲ Turn left</button><button type="button" class="btn sm" data-act="gnrot" data-i="${i}" data-d="90" aria-label="Turn right">⟳ Turn right</button>` : ''}
         <span class="small ${alt > fit + 0.12 ? 'gnwarn' : 'muted'}">Fills ${Math.round(fit * 100)}% of the page${alt > fit + 0.12 ? ` – turning it would fill ${Math.round(alt * 100)}%` : ''}</span></div>
        <label class="f" style="margin:8px 0 0">Caption (optional)<input type="text" data-ph="${i}" value="${esc(p.caption || '')}" placeholder="e.g. Field book p. 12 – sampling locations"></label>
-       ${ed ? `<div class="row" style="gap:4px;margin-top:8px"><button type="button" class="btn sm" data-act="gnup" data-i="${i}" ${i ? '' : 'disabled'} aria-label="Move up">↑</button><button type="button" class="btn sm" data-act="gndown" data-i="${i}" ${i < ph.length - 1 ? '' : 'disabled'} aria-label="Move down">↓</button><button type="button" class="btn sm warn" data-act="gndel" data-i="${i}">Remove</button>${p.path || S.mode === 'demo' ? '' : '<span class="small muted">Not uploaded yet</span>'}</div>` : ''}</div></div>`; }).join('')}</div>`
-      : '<p class="muted small">No pictures yet.</p>'}</div>
-   <div class="row" style="justify-content:space-between"><button type="button" class="btn" data-step="1">← Report info</button><button type="button" class="btn pri" data-step="3">Next: sign &amp; send →</button></div>`;
+       ${ed ? `<div class="row" style="gap:4px;margin-top:8px"><button type="button" class="btn sm" data-act="gnup" data-i="${i}" ${i ? '' : 'disabled'} aria-label="Move up">↑</button><button type="button" class="btn sm" data-act="gndown" data-i="${i}" ${i < ph.length - 1 ? '' : 'disabled'} aria-label="Move down">↓</button><button type="button" class="btn sm warn" data-act="gndel" data-i="${i}">Remove</button><button type="button" class="btn sm" data-act="phtosite" data-i="${i}">Move to 📷 site photos</button>${p.path || S.mode === 'demo' ? '' : '<span class="small muted">Not uploaded yet</span>'}</div>` : ''}</div></div>`; }).join('')}</div>`
+      : '<p class="muted small">No pages of notes yet.</p>'}</div>
+   <div class="row" style="justify-content:space-between"><button type="button" class="btn" data-step="1">← Report info</button><button type="button" class="btn pri" data-step="3">Next: site photos →</button></div>`;
 }
 function gnStepSend(n, ed) {
   const d = n.data, pr = gnProblems(n), pm = staffById(n.pm), list = mailList('notes'), words = (d.notes || '').trim().split(/\s+/).filter(Boolean).length, pg = (d.photos || []).length;
   return `<div class="grid2"><div class="card"><h2 style="margin-top:0">${ed ? 'Before you send' : 'Summary'}</h2>
     ${ed ? (pr.length ? `<ul class="check">${pr.map(([s, m]) => `<li class="no">✕ ${esc(m)} <button type="button" class="btn sm" data-step="${s}">Go to page ${s}</button></li>`).join('')}</ul>` : '<p style="color:#3c7d16;font-weight:700">✓ Everything needed is filled in and signed.</p>') : ''}
-    <p class="small">${words ? `${words} typed word${words > 1 ? 's' : ''}` : 'No typed notes'} · ${pg} page${pg === 1 ? '' : 's'} of handwritten notes</p>
+    <p class="small">${words ? `${words} typed word${words > 1 ? 's' : ''}` : 'No typed notes'} · ${pg} page${pg === 1 ? '' : 's'} of handwritten notes · ${phlIn(n).length} site photo${phlIn(n).length === 1 ? '' : 's'}${phlIn(n).filter(p => !(p.caption || '').trim()).length ? ` (${phlIn(n).filter(p => !(p.caption || '').trim()).length} without a description)` : ''}</p>
     <button type="button" class="btn" data-act="gnpdf" data-keep>${ed ? 'Preview PDF' : 'Download PDF'}</button></div>
    <div class="card"><h2 style="margin-top:0">Send to</h2><p><b>${pm ? esc(pm.full_name) : 'No project manager chosen'}</b>${pm ? `<br><span class="muted">${esc(pm.email)}</span>` : ''}</p>
     ${list.length ? `<p class="small"><b>Also sent to:</b> ${list.map(esc).join(', ')}</p>` : ''}
@@ -2822,7 +2786,7 @@ function gnStepSend(n, ed) {
     <label class="f">Name as on the notes <span class="req">*</span><input type="text" data-f="authorName" data-remember="obsAuthorName" value="${esc(d.authorName || '')}" placeholder="Isaac Amponsah, B.Sc."></label>
     <label class="f">Job title<input type="text" data-f="authorTitle" data-remember="obsAuthorTitle" value="${esc(d.authorTitle || '')}" placeholder="Project Technologist"></label></div>
     ${signBlock('sign', 'Your signature', 'Goes above your name at the end of the notes.', d.sign, ed)}</div>
-   ${ed ? `<div class="sticky-actions"><button type="button" class="btn" data-step="2">← Notes</button><button type="button" class="btn pri" data-act="gnsubmit" ${pr.length ? 'disabled' : ''}>Submit to PM</button></div>` : ''}`;
+   ${ed ? `<div class="sticky-actions"><button type="button" class="btn" data-step="3">← Site photos</button><button type="button" class="btn pri" data-act="gnsubmit" ${pr.length ? 'disabled' : ''}>Submit to PM</button></div>` : ''}`;
 }
 
 /* pictures of the notes: kept like observation photos (IndexedDB + hn-photos), a bit larger so handwriting stays sharp */
@@ -2833,8 +2797,8 @@ async function addGnPages(files) {
   const list = imgs.slice(0, room); if (imgs.length > room) toast(`Only ${room} more page${room > 1 ? 's' : ''} fit (up to ${GN_MAX_PAGES}).`);
   P.data.photos = P.data.photos || []; toast(`Adding ${list.length} page${list.length > 1 ? 's' : ''}…`, 1500);
   for (const f of list) {
-    try { const {blob, w, h} = await shrinkToBlob(f, 2200, 0.85), id = uid(); await DB.set(phKey(id), blob);
-      P.data.photos.push({id, caption: '', rot: 0, date: P.data.date || today(), at: new Date().toISOString(), w, h}); }
+    try { const m = await phlMeta(f), {blob, w, h} = await shrinkToBlob(f, 2200, 0.85), id = uid(); await DB.set(phKey(id), blob);
+      P.data.photos.push({id, caption: '', rot: 0, date: P.data.date || today(), at: new Date().toISOString(), w, h, fn: f.name || '', fs: f.size, ...m}); }
     catch (e) { toast(e.message || String(e)); }
   }
   touch(); const y = scrollY; render(); scrollTo(0, y);
@@ -2874,6 +2838,7 @@ async function gnPdf(n) {
   const missing = [], pics = [];
   for (const [i, p] of (d.photos || []).entries()) { const b = await photoBlob(p); if (!b) missing.push(i + 1); else pics.push({p, b}); }
   if (missing.length) throw new Error(`Page${missing.length > 1 ? 's' : ''} ${missing.join(', ')} of the handwritten notes ${missing.length > 1 ? 'aren’t' : 'isn’t'} on this device${S.online ? ' or in the cloud' : ' – go online to download them'}.`);
+  const site = await phlReady(n), LS_ = site.length ? 'A' : '', LH = pics.length ? (site.length ? 'B' : 'A') : ''; // attachments are lettered in order
   const bg = await gnBackground();
   // page 1
   if (bg) doc.addImage(bg, 'JPEG', 0, -4.5, W, 792, 'gnbg', 'FAST');
@@ -2892,7 +2857,8 @@ async function gnPdf(n) {
   head('1.0     FIELD NOTES');
   const typed = (d.notes || '').replace(/\r/g, '').trim();
   if (typed) typed.split(/\n\s*\n/).forEach(block => { block.split('\n').forEach(ln => { const m = /^\s*[-*•]\s+(.*)$/.exec(ln); if (m) para(m[1], {bullet: 1, indent: 22}); else if (ln.trim()) para(ln.trim()); }); y += 7; });
-  if (pics.length) { para(`${typed ? 'The handwritten field notes are' : 'The field notes for this visit are handwritten and are'} included in Attachment A (${pics.length} page${pics.length > 1 ? 's' : ''}).`); y += 7; }
+  if (site.length) { para(`Site photographs are included in Attachment ${LS_} (${site.length} photo${site.length > 1 ? 's' : ''}).`); y += 7; }
+  if (pics.length) { para(`${typed ? 'The handwritten field notes are' : 'The field notes for this visit are handwritten and are'} included in Attachment ${LH} (${pics.length} page${pics.length > 1 ? 's' : ''}).`); y += 7; }
   // sign-off (one signature: the person submitting)
   let sig = null; if (d.sign && d.sign.sig) { const s = await sigForWord(d.sign.sig); if (s) sig = {url: await blobToDataUrl(new Blob([s.bytes], {type: 'image/png'})), w: s.w, h: s.h}; }
   const sh = sig ? Math.min(42, 140 * sig.h / sig.w) : 0, sw = sig ? sh * sig.w / sig.h : 0;
@@ -2901,22 +2867,23 @@ async function gnPdf(n) {
   if (sig) { doc.addImage(sig.url, 'PNG', L, y, sw, sh, 'gnsig'); y += sh + 12; } else y += 30;
   doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(...ink);
   [d.authorName, d.authorTitle, 'Hive Engineering Limited'].filter(s => (s || '').trim()).forEach(s => { doc.text(gnTx(s), L, y); y += 13; });
-  // Attachment A: one picture per page, turned as chosen, as large as fits
+  if (site.length) await phlPdfPages(doc, n, site, LS_);
+  const logEnd = doc.getNumberOfPages(), logStart = logEnd - (site.length ? Math.ceil(site.length / phlOpts(d).pp) : 0) + 1;
+  // handwritten notes: one picture per page, turned as chosen, as large as fits
   for (const [i, {p, b}] of pics.entries()) {
-    doc.addPage(); doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(...blue); doc.text('ATTACHMENT A – HANDWRITTEN FIELD NOTES', 36, 46);
+    doc.addPage(); doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(...blue); doc.text(`ATTACHMENT ${LH} – HANDWRITTEN FIELD NOTES`, 36, 46);
     doc.setFont('helvetica', 'normal'); doc.setTextColor(...ink); doc.text(`Page ${i + 1} of ${pics.length}`, W - 36, 46, {align: 'right'});
     const cap = (p.caption || '').trim(), bx = 36, by = 58, bw = GN_BOX[0], bh = GN_BOX[1] - (cap ? 18 : 0);
     const img = await gnImage(b), side = (p.rot || 0) % 180, iw = side ? img.height : img.width, ih = side ? img.width : img.height;
-    const k = Math.min(bw / iw, bh / ih), dw = iw * k, dh = ih * k, cv = document.createElement('canvas'), px = Math.min(1, 2200 / Math.max(iw, ih));
-    cv.width = Math.round(iw * px); cv.height = Math.round(ih * px); const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); gnDrawTurned(g, img, p.rot, 0, 0, cv.width, cv.height);
+    const k = Math.min(bw / iw, bh / ih), dw = iw * k, dh = ih * k, px = Math.min(1, 2000 / Math.max(iw, ih)), small = await phlFit((g, w, h) => gnDrawTurned(g, img, p.rot, 0, 0, w, h), iw * px, ih * px, PHL_PAGE_KB);
     const x = bx + (bw - dw) / 2, yy = by + (bh - dh) / 2;
-    doc.addImage(cv.toDataURL('image/jpeg', 0.85), 'JPEG', x, yy, dw, dh, 'gnp' + i); doc.setDrawColor(200, 206, 209); doc.setLineWidth(0.5); doc.rect(x, yy, dw, dh);
+    doc.addImage(await blobToDataUrl(small.blob), 'JPEG', x, yy, dw, dh, 'gnp' + i); doc.setDrawColor(200, 206, 209); doc.setLineWidth(0.5); doc.rect(x, yy, dw, dh);
     if (cap) { doc.setFontSize(9); doc.setTextColor(...ink); doc.text(doc.splitTextToSize(gnTx(cap), bw)[0], W / 2, by + bh + 13, {align: 'center'}); }
   }
   // footers on pages 2+: small logo bottom left, green tab with the page number bottom right
   const total = doc.getNumberOfPages();
   for (let pg = 2; pg <= total; pg++) {
-    doc.setPage(pg); doc.addImage(GN_FOOT_PNG, 'PNG', 72, 735, 103.7, 21.8, 'gnfoot');
+    doc.setPage(pg); const log = pg >= logStart && pg <= logEnd; doc.addImage(GN_FOOT_PNG, 'PNG', log ? 54 : 72, 735, 103.7, 21.8, 'gnfoot');
     const tx = 551, ty = 734, th = 20.9; doc.setFillColor(192, 215, 49); doc.triangle(tx, ty + th / 2, tx + 7, ty, tx + 7, ty + th, 'F'); doc.rect(tx + 7, ty, W - tx - 7, th, 'F');
     doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(255, 255, 255); doc.text(String(pg), tx + 14, ty + th / 2 + 3);
   }
@@ -2979,6 +2946,358 @@ async function gnClick(act, a, i) {
   }
   return false;
 }
+
+/* ================= PHOTO LOG (shared by Observation Reports and General Notes) =================
+   Everything from the stand-alone Hive Photo Log v1f: photos, folders, zips and saved Photo Log projects; date, GPS and
+   facing direction read from each photo; include/omit; descriptions with a length guide; Excel in and out; 2, 4 or 6 per page.
+   Photo: {id, caption, date (ISO), fn file name, fs file size, dt time taken, lat, lon, alt (m), deg, dref, geo 'photo'|'phone', acc, omit, w, h, path}
+   Observation reports keep them in d.photos; General Notes in d.sitePhotos (d.photos there = pages of handwritten notes). */
+const PHL_MAX = 100, PHL_KB = 100, PHL_PAGE_KB = 250;
+const PHL_LIMITS = {2: 300, 4: 180, 6: 130}, PHL_PX = {2: 1400, 4: 1000, 6: 800};
+const PHL_IMG = /\.(jpe?g|png|tiff?|heic|heif|webp|bmp|gif)$/i, PHL_MANIFEST = 'hive-photolog.json';
+const PHL_XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const phlKey = n => isGn(n) ? 'sitePhotos' : 'photos';
+const phlList = n => n.data[phlKey(n)] || (n.data[phlKey(n)] = []);
+const phlIn = n => (n.data[phlKey(n)] || []).filter(p => !p.omit);
+const phlOpts = d => ({pp: 2, file: true, gps: true, alt: true, dir: true, project: '', client: '', ref: '', ...(d.phl || {})});
+const phlSetOpt = (k, v) => { P.data.phl = {...phlOpts(P.data), [k]: v}; touch(); };
+const phlNewOpts = from => ({...phlOpts(from || {}), pp: from && from.phl ? phlOpts(from).pp : (+LS.get('phlpp') || 2), ref: ''});
+const phlIsPhotoStep = () => P && S.view === 'plan' && (isObs(P) || isGn(P)) && !!$('#phlog');
+const phlNum = v => typeof v === 'number' && isFinite(v) ? v : null;
+const phlHas = p => phlNum(p.lat) != null && phlNum(p.lon) != null;
+
+/* ---- text ---- */
+function phlGps(p) { return phlHas(p) ? `${Math.abs(p.lat).toFixed(6)}° ${p.lat >= 0 ? 'N' : 'S'}, ${Math.abs(p.lon).toFixed(6)}° ${p.lon < 0 ? 'W' : 'E'}` : ''; }
+const phlAlt = p => phlNum(p.alt) == null ? '' : `~${Math.round(p.alt)} m`;
+function phlDir(p) { if (phlNum(p.deg) == null) return ''; const g = ((p.deg % 360) + 360) % 360; return `${Math.round(g) % 360}°${/^m/i.test(p.dref || '') ? ' mag.' : ''} (${['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.floor((g + 22.5) / 45) % 8]})`; }
+function phlDetails(p, o) { return [o.file && p.fn ? ['File Name: ', p.fn] : 0, o.gps && phlHas(p) ? ['Lat/Long: ', phlGps(p)] : 0, o.alt && phlAlt(p) ? ['Elev.: ', phlAlt(p)] : 0, o.dir && phlDir(p) ? ['Facing: ', phlDir(p)] : 0].filter(Boolean); }
+function phlIso(t) { // "December 15, 2026", "2026-12-15", "15 Dec 2026", … → 2026-12-15 ('' when it can't be read)
+  t = String(t || '').trim(); if (!t) return ''; let m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(t); const f = (y, mo, d) => mo >= 1 && mo <= 12 && d >= 1 && d <= 31 ? `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}` : '';
+  if (m) return f(+m[1], +m[2], +m[3]); const mon = s => OBS_MONTHS.findIndex(x => x.slice(0, 3).toLowerCase() === s.slice(0, 3).toLowerCase()) + 1;
+  m = /^([A-Za-z]{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})/.exec(t); if (m) return f(+m[3], mon(m[1]), +m[2]);
+  m = /^(\d{1,2})[\s-]+([A-Za-z]{3,9})\.?,?[\s-]+(\d{4})/.exec(t); return m ? f(+m[3], mon(m[2]), +m[1]) : '';
+}
+const phlLongDate = iso => { const [y, m, d] = String(iso || '').slice(0, 10).split('-').map(Number); return y && m && d ? `${OBS_MONTHS[m - 1]} ${d}, ${y}` : ''; };
+const phlStampName = d => { const z = v => String(v).padStart(2, '0'); return `${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}`; };
+
+/* ---- libraries, loaded when first needed ---- */
+async function phlLib(test, local, cdn, what) { if (test()) return; try { await loadScript('vendor/' + local); } catch (e) { if (!cdn) throw new Error(`${what} didn’t load. Go online once and try again.`); await loadScript(cdn); } if (!test()) throw new Error(`${what} didn’t load. Go online once and try again.`); }
+const ensureExifr = () => phlLib(() => window.exifr, 'exifr.min.js', 'https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/full.umd.js', 'The photo data reader');
+const ensureXlsx = () => phlLib(() => window.XLSX && window.XLSX.read, 'xlsx.min.js', 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.mini.min.js', 'The Excel reader');
+async function ensurePhlDoc() { await phlLib(() => window.docx && window.docx.Packer, 'docx.min.js', '', 'The Word writer'); await phlLib(() => window.HivePhotoLog, 'photolog-doc.js', '', 'The photo log layout'); }
+
+/* ---- photo data (EXIF): read from the original; written back into the smaller copies ---- */
+async function phlMeta(file) {
+  let x = null; try { await ensureExifr(); x = await window.exifr.parse(file, {tiff: true, exif: true, gps: true, ifd1: false, interop: false, xmp: false, icc: false, iptc: false,
+    pick: ['DateTimeOriginal', 'CreateDate', 'ModifyDate', 'latitude', 'longitude', 'GPSLatitude', 'GPSLongitude', 'GPSLatitudeRef', 'GPSLongitudeRef', 'GPSAltitude', 'GPSAltitudeRef', 'GPSImgDirection', 'GPSImgDirectionRef']}); } catch (e) {}
+  x = x || {}; const t = [x.DateTimeOriginal, x.CreateDate, x.ModifyDate].find(v => v instanceof Date && !isNaN(v)), m = {}, z = v => String(v).padStart(2, '0');
+  if (t) { m.date = `${t.getFullYear()}-${z(t.getMonth() + 1)}-${z(t.getDate())}`; m.dt = `${z(t.getHours())}:${z(t.getMinutes())}:${z(t.getSeconds())}`; }
+  const la = phlNum(x.latitude), lo = phlNum(x.longitude);
+  if (la != null && lo != null && (la || lo) && Math.abs(la) <= 90 && Math.abs(lo) <= 180) { m.lat = +la.toFixed(7); m.lon = +lo.toFixed(7); m.geo = 'photo';
+    const al = phlNum(x.GPSAltitude), r = x.GPSAltitudeRef, below = r === 1 || (r && r[0] === 1); if (al != null) m.alt = +((below ? -1 : 1) * Math.abs(al)).toFixed(1); }
+  const dg = phlNum(x.GPSImgDirection); if (dg != null) { m.deg = +dg.toFixed(1); m.dref = String(x.GPSImgDirectionRef || '').charAt(0); }
+  return m;
+}
+function phlExif(p) { // APP1 segment with the date taken, position, elevation and direction
+  const date = p.date ? p.date.replace(/-/g, ':') + ' ' + (p.dt || '12:00:00') : '', gps = [], exif = [];
+  const asc = s => { const b = new TextEncoder().encode(s); const o = new Uint8Array(b.length + 1); o.set(b); return {t: 2, n: o.length, d: o}; };
+  const rat = a => { const o = new Uint8Array(a.length * 8), v = new DataView(o.buffer); a.forEach(([n, d], i) => { v.setUint32(i * 8, n, true); v.setUint32(i * 8 + 4, d, true); }); return {t: 5, n: a.length, d: o}; };
+  const dms = v => { v = Math.abs(v); let D = Math.floor(v), M = Math.floor((v - D) * 60), s = Math.round(((v - D) * 60 - M) * 60 * 10000); if (s >= 600000) { s = 0; M++; } if (M >= 60) { M = 0; D++; } return rat([[D, 1], [M, 1], [s, 10000]]); };
+  if (date) exif.push([0x9003, asc(date)]);
+  if (phlHas(p)) { gps.push([0, {t: 1, n: 4, d: new Uint8Array([2, 3, 0, 0])}], [1, asc(p.lat >= 0 ? 'N' : 'S')], [2, dms(p.lat)], [3, asc(p.lon >= 0 ? 'E' : 'W')], [4, dms(p.lon)]);
+    if (phlNum(p.alt) != null) gps.push([5, {t: 1, n: 1, d: new Uint8Array([p.alt < 0 ? 1 : 0])}], [6, rat([[Math.round(Math.abs(p.alt) * 100), 100]])]); }
+  if (phlNum(p.deg) != null) gps.push([16, asc(/^m/i.test(p.dref || '') ? 'M' : 'T')], [17, rat([[Math.round((((p.deg % 360) + 360) % 360) * 100), 100]])]);
+  if (!exif.length && !gps.length) return null;
+  const size = e => 2 + e.length * 12 + 4 + e.reduce((a, [, v]) => a + (v.d.length > 4 ? v.d.length + (v.d.length & 1) : 0), 0), ptr = v => { const o = new Uint8Array(4); new DataView(o.buffer).setUint32(0, v, true); return {t: 4, n: 1, d: o}; };
+  const i0 = []; if (date) i0.push([0x0132, asc(date)]); if (exif.length) i0.push([0x8769, null]); if (gps.length) i0.push([0x8825, null]);
+  const s0 = 2 + i0.length * 12 + 4 + (date ? 20 : 0), exOff = 8 + s0, gpOff = exOff + (exif.length ? size(exif) : 0), total = gpOff + (gps.length ? size(gps) : 0);
+  i0.forEach(e => { if (e[0] === 0x8769) e[1] = ptr(exOff); if (e[0] === 0x8825) e[1] = ptr(gpOff); });
+  const out = new Uint8Array(10 + total), v = new DataView(out.buffer), B = 10; out.set([0xFF, 0xE1], 0); v.setUint16(2, 8 + total); out.set([0x45, 0x78, 0x69, 0x66, 0, 0], 4); out.set([0x49, 0x49, 0x2A, 0, 8, 0, 0, 0], B);
+  const ifd = (off, e) => { v.setUint16(B + off, e.length, true); let q = off + 2, x = off + 2 + e.length * 12 + 4; e.forEach(([tag, c]) => { v.setUint16(B + q, tag, true); v.setUint16(B + q + 2, c.t, true); v.setUint32(B + q + 4, c.n, true);
+    if (c.d.length <= 4) out.set(c.d, B + q + 8); else { v.setUint32(B + q + 8, x, true); out.set(c.d, B + x); x += c.d.length + (c.d.length & 1); } q += 12; }); };
+  ifd(8, i0); if (exif.length) ifd(exOff, exif); if (gps.length) ifd(gpOff, gps); return out;
+}
+async function phlStamp(blob, p) { // put the photo data into a JPEG (replacing any that is there)
+  const b = new Uint8Array(await blob.arrayBuffer()); if (b[0] !== 0xFF || b[1] !== 0xD8) return blob; const seg = phlExif(p); if (!seg) return blob;
+  let i = 2; const keep = []; while (i + 4 < b.length && b[i] === 0xFF && b[i + 1] >= 0xE0 && b[i + 1] <= 0xEF) { const n = 2 + (b[i + 2] << 8 | b[i + 3]); if (!(b[i + 1] === 0xE1 && b[i + 4] === 0x45 && b[i + 5] === 0x78)) keep.push(b.subarray(i, i + n)); i += n; }
+  return new Blob([b.subarray(0, 2), seg, ...keep, b.subarray(i)], {type: 'image/jpeg'});
+}
+async function phlFit(draw, w, h, kb) { // JPEG no larger than kb: lower the quality first, then the pixel size
+  const cv = document.createElement('canvas'), max = kb * 1024, enc = q => new Promise(r => cv.toBlob(r, 'image/jpeg', q)); let k = 1, best = null;
+  for (let t = 0; t < 8; t++) {
+    cv.width = Math.max(1, Math.round(w * k)); cv.height = Math.max(1, Math.round(h * k)); const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.imageSmoothingQuality = 'high'; draw(g, cv.width, cv.height);
+    let b = await enc(0.84); if (b.size <= max) return {blob: b, w: cv.width, h: cv.height};
+    let lo = 0.5, hi = 0.84; b = await enc(lo); best = {blob: b, w: cv.width, h: cv.height};
+    if (b.size <= max) { for (let i = 0; i < 4; i++) { const q = (lo + hi) / 2, c = await enc(q); if (c.size <= max) { best.blob = c; lo = q; } else hi = q; } return best; }
+    k *= Math.max(0.6, Math.min(0.92, Math.sqrt(max / b.size)));
+  }
+  return best;
+}
+async function phlSmall(p, px, kb = PHL_KB) { // the copy that goes in a report: ≤ kb, with its photo data
+  const b = await photoBlob(p); if (!b) return null; const img = await gnImage(b), k = Math.min(1, px / Math.max(img.width, img.height));
+  const r = await phlFit((g, w, h) => g.drawImage(img, 0, 0, w, h), img.width * k, img.height * k, kb - 1); r.blob = await phlStamp(r.blob, p); return r;
+}
+async function phlReady(n, busyText) { // included photos, shrunk, in log order
+  const list = phlIn(n), o = phlOpts(n.data), out = [], missing = [];
+  for (const [i, p] of list.entries()) { if (busyText) phlBusy(`${busyText} ${i + 1} of ${list.length}…`, (i + 1) / list.length); const r = await phlSmall(p, PHL_PX[o.pp]); if (!r) { missing.push(i + 1); continue; } out.push({p, n: i + 1, w: r.w, h: r.h, blob: r.blob, bytes: new Uint8Array(await r.blob.arrayBuffer())}); }
+  if (missing.length) throw new Error(`Photo${missing.length > 1 ? 's' : ''} ${missing.join(', ')} ${missing.length > 1 ? 'aren’t' : 'isn’t'} on this device${S.online ? ' or in the cloud' : ' – go online to download them'}.`);
+  return out;
+}
+let PHL_BUSY = false;
+function phlBusy(text, f = 0) { if (!$('#phlbusy')) modal(`<div id="phlbusy"><h2 style="margin-top:0">Please wait</h2><p id="phlbt"></p><div class="phlbar"><i></i></div></div>`, 'narrow'); const t = $('#phlbt'); if (t) t.textContent = text; const b = $('.phlbar i'); if (b) b.style.width = Math.round(f * 100) + '%'; }
+function phlBusyOff() { if ($('#phlbusy')) closeModal(); }
+async function phlRun(fn) { if (PHL_BUSY) { toast('Still working on the last request…'); return; } PHL_BUSY = true; try { return await fn(); } catch (e) { phlBusyOff(); toast((e && e.message) || String(e), 8000); } finally { PHL_BUSY = false; phlBusyOff(); } }
+const phlRedraw = () => { const y = scrollY; render(); scrollTo(0, y); };
+const phlTell = (title, msg) => { const m = modal(`<h2 style="margin-top:0">${esc(title)}</h2><p style="white-space:pre-line">${esc(msg)}</p><div class="row" style="justify-content:flex-end"><button class="btn pri" data-x>OK</button></div>`, 'narrow'); m.addEventListener('click', e => { if (e.target.closest('[data-x]')) closeModal(); }); };
+
+/* ---- the page ---- */
+const phlMetaHtml = p => { const a = []; if (p.fn) a.push(esc(p.fn)); a.push(phlHas(p) ? `📍 ${esc(phlGps(p))}${phlAlt(p) ? ` · elev. ${esc(phlAlt(p))}` : ''}${p.geo === 'phone' ? ` <span title="From this phone’s location when the photo was taken">(phone${p.acc ? ' ±' + Math.round(p.acc) + ' m' : ''})</span>` : ''}` : p._loc ? '📍 Getting location…' : 'No location'); if (phlDir(p)) a.push('🧭 ' + esc(phlDir(p))); return a.join(' · '); };
+const phlChars = (p, pp) => { const c = (p.caption || '').length, l = PHL_LIMITS[pp]; return `<span class="${c > l ? 'gnwarn' : ''}">${c} / ${l}${c > l ? ` – may not fit at ${pp} per page` : ''}</span>`; };
+function phlStep(n, ed) {
+  const L = phlList(n), o = phlOpts(n.data), inc = phlIn(n), done = inc.filter(p => (p.caption || '').trim()).length, pc = matchMedia('(hover:hover) and (pointer:fine)').matches, gn = isGn(n); let no = 0;
+  const sq = c => `<span class="phlpp c${c}">${'<i></i>'.repeat(c)}</span>`;
+  return `<div id="phlog"><div class="card phlsite"><div class="row" style="justify-content:space-between"><h2 style="margin:0">📷 ${gn ? 'Site photos' : 'Photographs (Attachment A)'}</h2><span class="muted small" id="phlcount">${phlCount(n)}</span></div>
+    ${gn ? '<p class="small" style="margin:4px 0 0"><b>Photos of the site, the work or conditions.</b> Pictures of your field book or paper notes go on the <button type="button" class="linkbtn" data-step="2">📝 Notes page</button>.</p>' : ''}
+    ${ed ? `<div id="phdrop" class="drop"><b>${pc ? 'Drag photos, a folder, a zip or a Photo Log project here' : 'Add site photos'}</b><div class="row" style="justify-content:center"><label class="btn pri">📷 Take site photo<input type="file" accept="image/*" capture="environment" data-phadd="camera" hidden></label><label class="btn">🖼 Add site photos<input type="file" accept="image/*" multiple data-phadd="pick" hidden></label>${pc ? '<label class="btn">📁 Add folder<input type="file" webkitdirectory multiple data-phadd="folder" hidden></label>' : ''}</div>
+     <label class="chk small"><input type="checkbox" data-phloc ${LS.get('phlloc') === '0' ? '' : 'checked'}> Add my location to photos I take here</label></div>
+     <details class="phlmore"><summary>Excel, Photo Log files and more</summary><div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">
+      <button type="button" class="btn sm" data-act="phxout" ${L.length ? '' : 'disabled'}>Save descriptions to Excel</button><label class="btn sm ${L.length ? '' : 'off'}">Import descriptions<input type="file" accept=".xlsx,.xlsm,.xls" data-phadd="excel" hidden ${L.length ? '' : 'disabled'}></label>
+      <label class="btn sm">Open zip or Photo Log project<input type="file" accept=".zip,application/zip" multiple data-phadd="zip" hidden></label><button type="button" class="btn sm" data-act="phzip" ${L.length ? '' : 'disabled'}>Save as Photo Log project</button>
+      <button type="button" class="btn sm" data-act="phword" ${inc.length ? '' : 'disabled'}>Photo log on its own (Word)</button><button type="button" class="btn sm" data-act="phsort" ${L.length > 1 ? '' : 'disabled'}>Sort by file name</button><button type="button" class="btn sm warn" data-act="phclear" ${L.length ? '' : 'disabled'}>Remove all</button></div></details>`
+    : L.length ? `<div class="row" style="gap:6px;margin-top:8px"><button type="button" class="btn sm" data-act="phword">Photo log on its own (Word)</button><button type="button" class="btn sm" data-act="phzip">Save as Photo Log project</button></div>` : ''}
+    ${L.length ? `<div class="ophotos">${L.map((p, i) => { const k = p.omit ? 0 : ++no; return `<div class="ophoto ${p.omit ? 'omit' : (p.caption || '').trim() ? '' : 'miss'}" data-phcard="${esc(p.id)}"><div class="th"><img data-thumb="${esc(p.id)}" alt="Photo ${i + 1}" loading="lazy" data-act="phone" data-id="${esc(p.id)}" title="Open this photo"><span class="n">${k || '–'}</span></div>
+      <div class="grow"><label class="f" style="margin:0">Description<textarea rows="2" data-phc="${esc(p.id)}" placeholder="What does this photo show? Direction, features, conditions…">${esc(p.caption || '')}</textarea></label><div class="small muted" data-phch="${esc(p.id)}">${phlChars(p, o.pp)}</div>
+      <div class="small muted phlm" data-phm="${esc(p.id)}">${phlMetaHtml(p)}</div>
+      <div class="row" style="gap:6px;margin-top:6px;align-items:flex-end"><label class="f" style="margin:0;max-width:165px">Date taken<input type="date" data-phdt="${esc(p.id)}" value="${esc(p.date || '')}"></label>
+      ${ed ? `<button type="button" class="btn sm" data-act="phup" data-id="${esc(p.id)}" ${i ? '' : 'disabled'} aria-label="Move up">↑</button><button type="button" class="btn sm" data-act="phdown" data-id="${esc(p.id)}" ${i < L.length - 1 ? '' : 'disabled'} aria-label="Move down">↓</button><button type="button" class="btn sm" data-act="phomit" data-id="${esc(p.id)}">${p.omit ? 'Put back in report' : 'Leave out'}</button>${gn ? `<button type="button" class="btn sm" data-act="phtonotes" data-id="${esc(p.id)}">Move to 📝 notes</button>` : ''}<button type="button" class="btn sm warn" data-act="phdel" data-id="${esc(p.id)}">Remove</button>` : ''}</div>
+      ${p.omit ? '<div class="small"><b>Left out of the report.</b> It stays here in case you need it.</div>' : ''}${p.path || S.mode === 'demo' ? '' : '<div class="small muted">Not uploaded yet</div>'}</div></div>`; }).join('')}</div>` : `<p class="muted small">No site photos yet.</p>`}</div>
+   <div class="card"><h2 style="margin-top:0">Photo log layout</h2><div class="phlpps">${[[2, 'Large photos'], [4, '2 × 2 grid'], [6, '2 × 3 grid']].map(([v, l]) => `<label class="chk"><input type="radio" name="phpp" data-pho="pp" value="${v}" ${o.pp === v ? 'checked' : ''}>${sq(v)}<span><b>${v} per page</b><br><span class="small muted">${l}</span></span></label>`).join('')}</div>
+    <div class="row" style="gap:4px 18px;margin-top:10px">${[['file', 'File name'], ['gps', 'Latitude / longitude'], ['alt', 'Elevation (approximate)'], ['dir', 'Direction the camera was facing']].map(([k, l]) => `<label class="chk"><input type="checkbox" data-pho="${k}" ${o[k] ? 'checked' : ''}> ${l}</label>`).join('')}</div>
+    <p class="small muted">Shown under each photo when the photo has them. Photos are made smaller for the report (about ${PHL_KB} KB each) and keep their date and location.</p>
+    <details class="phlmore" ${o.project || o.client || o.ref ? 'open' : ''}><summary>Photo log header (optional)</summary><div class="grid2" style="margin-top:8px"><label class="f">Project name<input type="text" data-phof="project" value="${esc(o.project)}"></label><label class="f">Client<input type="text" data-phof="client" value="${esc(o.client)}"></label><label class="f">Document / appendix<input type="text" data-phof="ref" value="${esc(o.ref)}" placeholder="e.g. ${gn ? 'Attachment A' : 'Appendix C'}"></label></div><p class="small muted" style="margin-top:-4px">${gn ? 'Printed on the photo pages of the PDF and' : 'Used'} on the stand-alone Word photo log. Project number and location come from the report.</p></details></div>
+   <div class="row" style="justify-content:space-between"><button type="button" class="btn" data-step="2">← ${gn ? 'Notes' : 'Observations'}</button><button type="button" class="btn pri" data-step="4">Next: ${gn ? 'sign &amp; send' : 'review'} →</button></div></div>`;
+}
+function phlCount(n) { const L = phlList(n), inc = phlIn(n), d = inc.filter(p => (p.caption || '').trim()).length; return !L.length ? `Up to ${PHL_MAX}` : `${inc.length < L.length ? `${inc.length} of ${L.length} in the report · ` : `${L.length} photo${L.length > 1 ? 's' : ''} · `}${d} of ${inc.length} described`; }
+function phlTouchRow(p) { // refresh one card without redrawing the page (keeps the keyboard open)
+  const c = $(`[data-phcard="${p.id}"]`), o = phlOpts(P.data); if (c) { c.classList.toggle('miss', !p.omit && !(p.caption || '').trim()); } $$(`[data-phch="${p.id}"]`).forEach(h => { h.innerHTML = phlChars(p, o.pp); });
+  $$(`[data-phm="${p.id}"]`).forEach(m => { m.innerHTML = phlMetaHtml(p); }); const t = $('#phlcount'); if (t) t.textContent = phlCount(P);
+}
+
+/* ---- adding photos ---- */
+async function phlExpand(files) { // open zips; a saved Photo Log project is returned separately
+  const out = [], projects = [];
+  for (const f of files) {
+    if (/\.zip$/i.test(f.name)) { await ensureFflate(); let z; try { z = fflate.unzipSync(new Uint8Array(await f.arrayBuffer())); } catch (e) { throw new Error(`${f.name} couldn’t be opened as a zip.`); }
+      if (z[PHL_MANIFEST]) { projects.push({name: f.name, z}); continue; }
+      for (const k of Object.keys(z)) { const b = k.split('/').pop(); if (z[k].length && !k.includes('__MACOSX') && b[0] !== '.' && PHL_IMG.test(b)) out.push(new File([z[k]], b, {type: /\.png$/i.test(b) ? 'image/png' : 'image/jpeg'})); } }
+    else if ((PHL_IMG.test(f.name) || /^image\//.test(f.type)) && f.name[0] !== '.') out.push(f);
+  }
+  return {imgs: out, projects};
+}
+async function phlAdd(files, how) {
+  const n = P, L = phlList(n); if (!files.length) return;
+  phlBusy('Reading files…'); const {imgs, projects} = await phlExpand(files);
+  for (const pr of projects) await phlOpenProject(n, pr);
+  let same = 0, over = 0, geo = 0; const bad = [], cam = how === 'camera', name = f => cam || /^image\.(jpe?g|png|heic)$/i.test(f.name || '') || !f.name ? '' : f.name;
+  if (!cam) imgs.sort((a, b) => a.name.localeCompare(b.name, undefined, {numeric: true, sensitivity: 'base'}));
+  for (const [i, f] of imgs.entries()) {
+    if (!cam && L.some(p => p.fn && p.fs === f.size && p.fn.toLowerCase() === (f.name || '').toLowerCase())) { same++; continue; }
+    if (L.length >= PHL_MAX) { over++; continue; }
+    if (imgs.length > 1) phlBusy(`Adding photo ${i + 1} of ${imgs.length}…`, (i + 1) / imgs.length);
+    try {
+      const m = await phlMeta(f), {blob, w, h} = await shrinkToBlob(f), id = uid(), now = new Date(); await DB.set(phKey(id), blob); let fn = name(f);
+      if (!fn) { const base = m.date ? m.date.replace(/-/g, '') + '_' + (m.dt || '').replace(/:/g, '') : phlStampName(now); fn = base + '.jpg'; for (let k = 2; L.some(p => p.fn === fn); k++) fn = `${base}_${k}.jpg`; }
+      if (cam && !m.dt) { const s = phlStampName(now).slice(9); m.dt = `${s.slice(0, 2)}:${s.slice(2, 4)}:${s.slice(4)}`; }
+      const p = {id, caption: '', date: cam ? today() : n.data.date || today(), at: now.toISOString(), w, h, fn, fs: f.size, ...m}; L.push(p); if (phlHas(p)) geo++; else if (cam && LS.get('phlloc') !== '0') phlLocate(n, p);
+    } catch (e) { bad.push(f.name || 'photo'); }
+  }
+  touch(); phlBusyOff(); phlRedraw();
+  if (cam && !bad.length) { const c = L[L.length - 1], t = c && $(`[data-phc="${c.id}"]`); if (t) t.scrollIntoView({block: 'center'}); return; }
+  const heic = bad.filter(x => /\.hei[cf]$/i.test(x)), msg = [];
+  if (same) msg.push(`${same} already in the report, skipped.`); if (over) msg.push(`${over} not added: the limit is ${PHL_MAX} photos per report.`);
+  if (heic.length) msg.push(`This browser can’t read iPhone HEIC photos (${heic.length}): ${heic.slice(0, 8).join(', ')}${heic.length > 8 ? ' …' : ''}. Add them from the iPhone itself, or set its camera to “Most Compatible” (JPG).`);
+  const rest = bad.filter(x => !heic.includes(x)); if (rest.length) msg.push(`Couldn’t be read: ${rest.slice(0, 8).join(', ')}${rest.length > 8 ? ' …' : ''}.`);
+  if (msg.length) phlTell('Photos added', msg.join('\n\n')); else if (imgs.length) toast(`${imgs.length} photo${imgs.length > 1 ? 's' : ''} added${geo ? `, ${geo} with a location` : ' (no location data in them)'}.`, 4000); else if (!projects.length) toast('No photos were found there.');
+}
+function phlLocate(n, p, say) { // the phone's own position, for photos taken just now
+  if (!navigator.geolocation) { if (say) toast('This browser can’t give a location.'); return; }
+  Object.defineProperty(p, '_loc', {value: true, configurable: true, writable: true, enumerable: false});
+  const done = () => { p._loc = false; if (P === n && $(`[data-phm="${p.id}"]`)) phlTouchRow(p); };
+  navigator.geolocation.getCurrentPosition(pos => {
+    const c = pos.coords; p.lat = +c.latitude.toFixed(7); p.lon = +c.longitude.toFixed(7); p.acc = c.accuracy ? Math.round(c.accuracy) : null; p.geo = 'phone'; if (phlNum(c.altitude) != null) p.alt = +c.altitude.toFixed(1); else delete p.alt;
+    if (P === n) touch(); else { n._dirty = true; n.updated_at = new Date().toISOString(); saveNotes(); queueSync(); } done();
+  }, err => { done(); if (say || err.code === 1) toast(err.code === 1 ? 'Location is blocked for this site. Allow it in the browser settings to add coordinates to your photos.' : 'Couldn’t get a location fix. Try again outside.', 5000); }, {enableHighAccuracy: true, timeout: 20000, maximumAge: 15000});
+}
+async function phlFromDrop(dt) { // dropped files and whole folders
+  const ens = [...(dt.items || [])].map(i => i.webkitGetAsEntry ? i.webkitGetAsEntry() : null).filter(Boolean), out = []; if (!ens.length) return [...(dt.files || [])];
+  const walk = async en => { if (en.isFile) { out.push(await new Promise((r, j) => en.file(r, j))); return; } const rd = en.createReader(); let b; do { b = await new Promise((r, j) => rd.readEntries(r, j)); for (const x of b) await walk(x); } while (b.length); };
+  for (const en of ens) await walk(en); return out;
+}
+
+/* ---- Hive Photo Log project files (.zip), both ways ---- */
+async function phlOpenProject(n, {name, z}) {
+  let man; try { man = JSON.parse(new TextDecoder().decode(z[PHL_MANIFEST])); } catch (e) { throw new Error(`${name} is damaged.`); } if (man.format !== 'hive-photolog') throw new Error(`${name} isn’t a Photo Log project.`);
+  const L = phlList(n), list = man.photos || [], pr = man.project || {}, o = man.options || {}; let missing = 0, added = 0, over = 0;
+  for (const [i, it] of list.entries()) {
+    phlBusy(`Opening photo ${i + 1} of ${list.length}…`, (i + 1) / list.length); const b = z[it.path]; if (!b) { missing++; continue; } if (L.length >= PHL_MAX) { over++; continue; }
+    if (L.some(p => p.fn === it.file_name && p.fs === b.length)) continue;
+    try { const f = new File([b], it.file_name, {type: /\.png$/i.test(it.file_name) ? 'image/png' : 'image/jpeg'}), m = await phlMeta(f), {blob, w, h} = await shrinkToBlob(f), id = uid(); await DB.set(phKey(id), blob);
+      const p = {id, at: new Date().toISOString(), w, h, fn: it.file_name, fs: b.length, ...m, caption: it.description || '', date: phlIso(it.date) || m.date || n.data.date || today()}; if (it.include === false) p.omit = true;
+      if (phlNum(it.lat) != null && phlNum(it.lon) != null) { p.lat = it.lat; p.lon = it.lon; p.geo = p.geo || 'photo'; } if (phlNum(it.deg) != null) p.deg = it.deg; if (phlNum(it.alt) != null) p.alt = it.alt; L.push(p); added++; } catch (e) { missing++; }
+  }
+  const c = phlOpts(n.data); n.data.phl = {...c, pp: [2, 4, 6].includes(+o.perPage) ? +o.perPage : c.pp, file: o.showFile !== false, gps: o.showGps !== false, dir: o.showDir !== false, project: c.project || pr.project_name || '', client: c.client || pr.client || '', ref: c.ref || pr.document_ref || ''};
+  if (!(n.data.projectNo || '').trim() && pr.project_number) n.data.projectNo = pr.project_number; if (!(n.data.location || '').trim() && pr.site_location) n.data.location = pr.site_location;
+  toast(`Photo Log project opened: ${added} photo${added === 1 ? '' : 's'}${missing ? `, ${missing} missing or unreadable` : ''}${over ? `, ${over} over the ${PHL_MAX}-photo limit` : ''}.`, 6000);
+}
+const phlProject = n => { const d = n.data, o = phlOpts(d); return {project_name: o.project || (isGn(n) ? 'General Notes' : 'Site Observation'), project_number: d.projectNo || '', client: o.client, site_location: d.location || '', prepared_by: (d.authorName || (staffById(n.owner) || {}).full_name || '').trim(), document_ref: o.ref}; };
+const phlBase = n => ((n.data.projectNo || '').trim() ? (n.data.projectNo || '').trim() + '_' : '').replace(/[\\/:*?"<>|]/g, '_');
+async function phlSaveProject(n) {
+  await ensureFflate(); const L = phlList(n), o = phlOpts(n.data), files = {}, used = {}, gone = [];
+  const man = {format: 'hive-photolog', formatVersion: 1, app: 'Hive-Notes ' + VERSION, saved: new Date().toISOString(), project: {...phlProject(n), project_name: o.project}, options: {perPage: o.pp, showFile: o.file, showGps: o.gps, showDir: o.dir, outName: ''}, photos: []};
+  for (const [i, p] of L.entries()) { phlBusy(`Packing photo ${i + 1} of ${L.length}…`, (i + 1) / L.length); const b = await photoBlob(p); if (!b) { gone.push(i + 1); continue; }
+    const base = (p.fn || `Photo_${i + 1}.jpg`).replace(/\.[^.]*$/, '') + '.jpg'; let nm = base, k = 2; while (used[nm.toLowerCase()]) nm = base.replace(/\.jpg$/, ` (${k++}).jpg`); used[nm.toLowerCase()] = 1;
+    files['photos/' + nm] = [new Uint8Array(await (await phlStamp(b, p)).arrayBuffer()), {level: 0}];
+    man.photos.push({path: 'photos/' + nm, file_name: nm, date: phlLongDate(p.date), description: p.caption || '', include: !p.omit, gps: phlGps(p), bearing: phlDir(p), lat: phlNum(p.lat), lon: phlNum(p.lon), deg: phlNum(p.deg), alt: phlNum(p.alt)}); }
+  files[PHL_MANIFEST] = fflate.strToU8(JSON.stringify(man, null, 1)); files['README.txt'] = fflate.strToU8('Hive Photo Log project file.\r\nOpen it with Hive Photo Log (Open project...) or in Hive-Notes.\r\n');
+  const z = fflate.zipSync(files, {level: 6}); phlBusyOff(); await saveFile(new Blob([z], {type: 'application/zip'}), phlBase(n) + 'Photo_Log_Project.zip'); if (gone.length) toast(`Photo${gone.length > 1 ? 's' : ''} ${gone.join(', ')} not on this device, left out.`, 6000);
+}
+async function phlWordLog(n) { // the same stand-alone Word log the Photo Log app makes
+  await ensurePhlDoc(); const o = phlOpts(n.data), ph = await phlReady(n, 'Preparing photo'); if (!ph.length) throw new Error('Every photo is left out of the report.'); phlBusy('Writing the Word document…', 1);
+  const li = await new Promise(r => { const i = new Image(); i.onload = () => r(i); i.src = HIVE_LOGO_PNG; }), logo = Uint8Array.from(atob(HIVE_LOGO_PNG.split(',')[1]), c => c.charCodeAt(0));
+  const doc = window.HivePhotoLog.buildDocument(window.docx, phlProject(n), ph.map(x => ({number: x.n, file_name: x.p.fn || '', date: phlLongDate(x.p.date), description: x.p.caption || '', gps: [o.gps && phlGps(x.p), o.alt && phlAlt(x.p) && 'elev. ' + phlAlt(x.p)].filter(Boolean).join(', '), bearing: phlDir(x.p), image: x.bytes, width: x.w, height: x.h})),
+    {perPage: o.pp, showFile: o.file, showGps: o.gps || o.alt, showDir: o.dir, logo, logoW: li.width, logoH: li.height});
+  const b = await window.docx.Packer.toBlob(doc); phlBusyOff(); await saveFile(b, phlBase(n) + 'Photo_Log.docx');
+}
+
+/* ---- Excel: same columns as the Photo Log app, plus elevation ---- */
+async function phlExcelOut(n) {
+  await ensureXlsx(); const X = window.XLSX, r6 = v => phlNum(v) == null ? '' : Math.round(v * 1e6) / 1e6, pr = phlProject(n), o = phlOpts(n.data); let no = 0;
+  const ws = X.utils.aoa_to_sheet([['Photo No.', 'File Name', 'Date Taken', 'Description', 'Latitude', 'Longitude', 'Direction', 'Include', 'Elevation (m)'], ...phlList(n).map(p => [p.omit ? '' : ++no, p.fn || '', phlLongDate(p.date), p.caption || '', r6(p.lat), r6(p.lon), phlDir(p), p.omit ? 'No' : 'Yes', phlNum(p.alt) == null ? '' : p.alt])]);
+  ws['!cols'] = [10, 28, 20, 80, 12, 13, 14, 9, 13].map(wch => ({wch}));
+  const w2 = X.utils.aoa_to_sheet([['Project Name', o.project], ['Project No.', pr.project_number], ['Client', pr.client], ['Site Location', pr.site_location], ['Prepared By', pr.prepared_by], ['Document / Appendix', pr.document_ref]]); w2['!cols'] = [{wch: 22}, {wch: 50}];
+  const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, ws, 'Photo Log'); X.utils.book_append_sheet(wb, w2, 'Project Info');
+  await saveFile(new Blob([X.write(wb, {bookType: 'xlsx', type: 'array'})], {type: PHL_XLSX}), phlBase(n) + 'Photo_Log.xlsx');
+}
+async function phlExcelIn(n, file) {
+  await ensureXlsx(); const X = window.XLSX, wb = X.read(await file.arrayBuffer(), {type: 'array', cellDates: false, cellNF: true});
+  const txt = c => { if (!c) return ''; if (c.t === 'n' && c.z && X.SSF.is_date(c.z)) { const q = X.SSF.parse_date_code(c.v); return `${q.y}-${q.m}-${q.d}`; } let v = c.w != null && c.t !== 's' ? c.w : c.v; if (typeof c.v === 'number' && Number.isInteger(c.v) && !c.z) v = String(c.v); return String(v == null ? '' : v).trim(); };
+  const rowsOf = ws => { if (!ws || !ws['!ref']) return []; const R = X.utils.decode_range(ws['!ref']), a = []; for (let r = R.s.r; r <= R.e.r; r++) { const q = []; for (let c = R.s.c; c <= R.e.c; c++) q.push(txt(ws[X.utils.encode_cell({r, c})])); a.push(q); } return a; };
+  const rows = rowsOf(wb.Sheets['Photo Log'] || wb.Sheets[wb.SheetNames[0]]), hi = rows.findIndex(r => r.some(c => /description/i.test(c))); if (hi < 0) throw new Error('That spreadsheet has no header row with a “Description” column.');
+  const hdr = rows[hi].map(c => c.toLowerCase()), col = (...k) => hdr.findIndex(h => k.some(x => h.includes(x))), cN = col('photo no', 'photo #', 'number'), cF = col('file'), cD = col('date'), cT = col('description'), cI = col('include');
+  if (cF < 0) throw new Error('That spreadsheet has no “File Name” column, so the rows can’t be matched to the photos.');
+  const g = (r, c) => c >= 0 ? r[c] || '' : '', recs = rows.slice(hi + 1).filter(r => r.some(Boolean)).map((r, k) => ({no: parseFloat(g(r, cN)), fn: g(r, cF).toLowerCase(), raw: g(r, cF), date: g(r, cD), t: g(r, cT), k, inc: !/^(no|n|false|0|omit|omitted|exclude|excluded|x)$/i.test(g(r, cI))}));
+  if (cI < 0) recs.sort((a, b) => (isNaN(a.no) ? Infinity : a.no) - (isNaN(b.no) ? Infinity : b.no) || a.k - b.k);
+  const L = phlList(n), stem = s => s.replace(/\.[^.]+$/, ''), by = {}; L.forEach(p => { const f = (p.fn || '').toLowerCase(); if (f) { by[f] = p; by[stem(f)] = by[stem(f)] || p; } });
+  const seen = new Set(), order = [], none = []; let badDate = 0;
+  recs.forEach(r => { const p = by[r.fn] || by[stem(r.fn)]; if (!p) { none.push(r.raw || 'row ' + (r.k + 1)); return; } if (seen.has(p)) return; seen.add(p); if (r.date) { const i = phlIso(r.date); if (i) p.date = i; else badDate++; } p.caption = r.t; if (r.inc) delete p.omit; else p.omit = true; order.push(p); });
+  if (!order.length) throw new Error('None of the file names in that spreadsheet match the photos in this report.');
+  const left = L.filter(p => !seen.has(p)); n.data[phlKey(n)] = [...order, ...left];
+  const info = {}; rowsOf(wb.Sheets['Project Info']).forEach(r => { if (r[0] && r[1]) info[r[0].toLowerCase()] = r[1]; }); const o = phlOpts(n.data);
+  n.data.phl = {...o, project: info['project name'] || o.project, client: info.client || o.client, ref: info['document / appendix'] || o.ref}; if (!(n.data.projectNo || '').trim() && info['project no.']) n.data.projectNo = info['project no.']; if (!(n.data.location || '').trim() && info['site location']) n.data.location = info['site location'];
+  touch(); phlRedraw(); const msg = [`Descriptions imported for ${order.length} photo${order.length > 1 ? 's' : ''}.`], om = order.filter(p => p.omit).length, li = a => a.slice(0, 12).join(', ') + (a.length > 12 ? ' …' : '');
+  if (om) msg.push(`${om} marked to leave out of the report.`); if (none.length) msg.push(`In the spreadsheet but not in the photos (${none.length}): ${li(none)}`); if (left.length) msg.push(`Photos not in the spreadsheet (${left.length}), kept at the end: ${li(left.map(p => p.fn || 'photo'))}`); if (badDate) msg.push(`${badDate} date${badDate > 1 ? 's' : ''} couldn’t be read and ${badDate > 1 ? 'were' : 'was'} left as ${badDate > 1 ? 'they were' : 'it was'}.`);
+  phlTell('Excel imported', msg.join('\n\n'));
+}
+
+/* ---- one photo at a time: large picture, description, previous / next ---- */
+function phlOne(id) {
+  const n = P, L = phlList(n), i = L.findIndex(p => p.id === id), p = L[i]; if (!p) return; const ed = canEdit(n), o = phlOpts(n.data), no = p.omit ? 0 : L.slice(0, i + 1).filter(x => !x.omit).length;
+  const m = modal(`<div class="mhead"><h2>${no ? `Photo ${no} of ${phlIn(n).length}` : 'Left out of the report'}</h2><button class="iconbtn" data-x aria-label="Close">✕</button></div><div class="phlbig"><img data-thumb="${esc(p.id)}" alt="Photo"></div>
+   <div class="small muted phlm" data-phm="${esc(p.id)}">${phlMetaHtml(p)}</div>
+   <label class="f" style="margin-top:8px">Description<textarea rows="3" data-phc="${esc(p.id)}" ${ed ? '' : 'disabled'} placeholder="What does this photo show? Direction, features, conditions…">${esc(p.caption || '')}</textarea></label><div class="small muted" data-phch="${esc(p.id)}">${phlChars(p, o.pp)}</div>
+   <div class="row" style="gap:6px;margin-top:6px;align-items:flex-end"><label class="f" style="margin:0;max-width:165px">Date taken<input type="date" data-phdt="${esc(p.id)}" value="${esc(p.date || '')}" ${ed ? '' : 'disabled'}></label>${ed ? `<button type="button" class="btn sm" data-o="all">Use date for all</button><button type="button" class="btn sm" data-o="here">📍 Set to where I am now</button>${phlHas(p) ? '<button type="button" class="btn sm" data-o="noloc">Remove location</button>' : ''}` : ''}</div>
+   <div class="row" style="justify-content:space-between;margin-top:12px"><button type="button" class="btn" data-o="prev" ${i ? '' : 'disabled'}>‹ Previous</button><span class="small muted phlkey">Ctrl+Enter = next</span><button type="button" class="btn pri" data-o="${i < L.length - 1 ? 'next' : 'done'}">${i < L.length - 1 ? 'Next ›' : 'Done'}</button></div>`);
+  fillThumbs(); const go = k => phlOne(L[k].id), close = () => { closeModal(); phlRedraw(); };
+  m.addEventListener('click', async e => { if (e.target.closest('[data-x]')) return close(); const b = e.target.closest('[data-o]'); if (!b) return; const a = b.dataset.o;
+    if (a === 'prev') go(i - 1); else if (a === 'next') go(i + 1); else if (a === 'done') close(); else if (a === 'here') { phlLocate(n, p, true); phlTouchRow(p); } else if (a === 'noloc') { ['lat', 'lon', 'alt', 'acc', 'geo'].forEach(k => delete p[k]); touch(); phlOne(id); }
+    else if (a === 'all' && p.date) { if (await ask('Use this date for all?', `Set the date taken to ${phlLongDate(p.date)} for all ${L.length} photos?`, 'Set for all')) { L.forEach(x => { x.date = p.date; }); touch(); } phlOne(id); } });
+  if (ed && matchMedia('(hover:hover)').matches) setTimeout(() => { const t = m.querySelector('textarea'); if (t) t.focus(); }, 60);
+}
+
+/* ---- in the Observation Report (Word): same photo blocks as the Photo Log, on the report's own Attachment A pages ---- */
+function phlDocx(photos, o, pic, X) { // photos: [{rid, w, h, n, p}]
+  const pp = o.pp, EMU = 914400, L = {2: {w: 9360, iw: 6.2, ih: 3.1, t: 20, d: 18, s: 16, dh: 0}, 4: {w: 4600, iw: 2.95, ih: 2.5, t: 18, d: 17, s: 15, dh: 1584}, 6: {w: 4600, iw: 2.95, ih: 1.45, t: 18, d: 16, s: 14, dh: 1224}}[pp], cols = pp === 2 ? 1 : 2, TW = Math.round(L.w * (cols === 1 ? 0.5 : 0.32)), GAP = 160;
+  const r = (t, sz, c = '58595B', b = 0) => `<w:r><w:rPr>${b ? '<w:b/><w:bCs/>' : ''}<w:color w:val="${c}"/><w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/></w:rPr><w:t xml:space="preserve">${X(t)}</w:t></w:r>`;
+  const par = (inner, jc = 'left', keep = 1, before = 0) => `<w:p><w:pPr>${keep ? '<w:keepNext/>' : ''}<w:spacing w:before="${before}" w:after="0" w:line="240" w:lineRule="auto"/><w:jc w:val="${jc}"/></w:pPr>${inner}</w:p>`;
+  const bd = s => ['top', 'left', 'bottom', 'right'].map(k => `<w:${k} w:val="${s ? 'single' : 'nil'}"${s ? ' w:sz="6" w:space="0" w:color="00ADEF"' : ''}/>`).join('');
+  const tc = (w, inner, x = {}) => `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${x.span ? `<w:gridSpan w:val="${x.span}"/>` : ''}<w:tcBorders>${bd(!x.none)}</w:tcBorders>${x.fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${x.fill}"/>` : ''}<w:tcMar><w:top w:w="${x.pad || 60}" w:type="dxa"/><w:left w:w="${x.none ? 0 : 110}" w:type="dxa"/><w:bottom w:w="${x.pad || 60}" w:type="dxa"/><w:right w:w="${x.none ? 0 : 110}" w:type="dxa"/></w:tcMar>${x.mid ? '<w:vAlign w:val="center"/>' : ''}</w:tcPr>${inner}</w:tc>`;
+  const gap = tc(GAP, par(''), {none: 1}), row = (cells, h) => `<w:tr><w:trPr><w:cantSplit/>${h ? `<w:trHeight w:val="${h}" w:hRule="atLeast"/>` : ''}</w:trPr>${cells.join(gap)}</w:tr>`, blank = tc(L.w, par(''), {none: 1, span: 2});
+  let out = '';
+  for (let i = 0; i < photos.length; i += cols) {
+    const set = photos.slice(i, i + cols), pad = f => { const a = set.map(f); while (a.length < cols) a.push(blank); return a; };
+    out += `<w:tbl><w:tblPr><w:tblW w:w="${cols * L.w + (cols - 1) * GAP}" w:type="dxa"/><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>${Array.from({length: cols}, () => `<w:gridCol w:w="${TW}"/><w:gridCol w:w="${L.w - TW}"/>`).join(`<w:gridCol w:w="${GAP}"/>`)}</w:tblGrid>`
+      + row(pad(x => tc(TW, par(r('Photo ' + x.n, L.t, 'FFFFFF', 1)), {fill: '00ADEF', pad: 40}) + tc(L.w - TW, par(r((cols === 1 ? 'Date Taken: ' : 'Date: ') + (phlLongDate(x.p.date) || '—'), L.s + 1, 'FFFFFF'), 'right'), {fill: '00ADEF', pad: 40})))
+      + row(pad(x => { const k = Math.min(L.iw / x.w, L.ih / x.h); return tc(L.w, par(`<w:r><w:rPr><w:noProof/></w:rPr>${pic(x.rid, Math.round(x.w * k * EMU), Math.round(x.h * k * EMU), 'Photo ' + x.n)}</w:r>`, 'center'), {span: 2, fill: 'E5F8FF', pad: 70, mid: 1}); }), Math.round(L.ih * 1440) + 140)
+      + row(pad(x => { const de = phlDetails(x.p, o), g = cols === 1 ? [de] : [de.filter(q => q[0] === 'File Name: '), de.filter(q => q[0] !== 'File Name: ')];
+        return tc(L.w, par(r('Description: ', L.d, '00729E', 1) + r(x.p.caption || '', L.d), 'left', 0) + g.filter(q => q.length).map((q, gi) => par(q.map(([a, b], j) => r((j ? '    ' : '') + a, L.s, '00729E', 1) + r(b, L.s)).join(''), 'left', 0, gi ? 0 : 40)).join(''), {span: 2}); }), L.dh)
+      + `</w:tbl><w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="${cols === 1 ? 240 : 140}" w:lineRule="exact"/></w:pPr></w:p>`;
+  }
+  return out;
+}
+
+/* ---- in the General Notes PDF: Photo Log pages ---- */
+async function phlPdfPages(doc, n, photos, letter) {
+  const W = 612, H = 792, M = 54, CW = W - 2 * M, blue = [0, 173, 239], light = [229, 248, 255], grey = [88, 89, 91], o = phlOpts(n.data), pr = phlProject(n), cols = o.pp === 2 ? 1 : 2, rows = o.pp === 6 ? 3 : 2, pages = Math.ceil(photos.length / o.pp), G = 8;
+  const font = (b, s, c = grey) => { doc.setFont('helvetica', b ? 'bold' : 'normal'); doc.setFontSize(s); doc.setTextColor(...c); };
+  const urls = await Promise.all(photos.map(x => blobToDataUrl(x.blob)));
+  for (let pg = 0; pg < pages; pg++) {
+    doc.addPage(); doc.addImage(HIVE_LOGO_PNG, 'PNG', M, 24, 68.3, 45, 'gnlogo'); font(1, 15, blue); doc.text('PHOTOGRAPHIC LOG', W - M, 68, {align: 'right'}); doc.setDrawColor(194, 214, 74); doc.setLineWidth(2.2); doc.line(M, 76, W - M, 76);
+    let y = 82; [['Project', pr.project_name, 'Project No.', pr.project_number], ['Client', pr.client, 'Site Location', pr.site_location]].forEach(([a, b, c, e]) => { font(0, 8); const l1 = doc.splitTextToSize(gnTx(b), 116).slice(0, 3), l2 = doc.splitTextToSize(gnTx(e), 220).slice(0, 3), h = Math.max(l1.length, l2.length, 1) * 9.6 + 4;
+      doc.setFillColor(...light); doc.rect(M, y, 75, h, 'F'); doc.rect(M + 200, y, 75, h, 'F'); doc.setDrawColor(...light); doc.setLineWidth(0.6); doc.line(M, y + h, W - M, y + h); font(1, 8); doc.text(a, M + 5, y + 9); doc.text(c, M + 205, y + 9); font(0, 8); doc.text(l1, M + 80, y + 9, {lineHeightFactor: 1.2}); doc.text(l2, M + 280, y + 9, {lineHeightFactor: 1.2}); y += h; });
+    const top = y + 10, rh = (722 - top - G * (rows - 1)) / rows, bw = (CW - G * (cols - 1)) / cols, th = 16, dh = {2: 66, 4: 74, 6: 58}[o.pp], ih = rh - th - dh;
+    photos.slice(pg * o.pp, (pg + 1) * o.pp).forEach((x, k) => {
+      const bx = M + (k % cols) * (bw + G), by = top + Math.floor(k / cols) * (rh + G); doc.setFillColor(...blue); doc.rect(bx, by, bw, th, 'F'); font(1, cols === 1 ? 10 : 9, [255, 255, 255]); doc.text('Photo ' + x.n, bx + 6, by + 11.5); font(0, 8, [255, 255, 255]); doc.text((cols === 1 ? 'Date Taken: ' : 'Date: ') + (phlLongDate(x.p.date) || '–'), bx + bw - 6, by + 11, {align: 'right'});
+      doc.setFillColor(...light); doc.rect(bx, by + th, bw, ih, 'F'); const s = Math.min((bw - 12) / x.w, (ih - 8) / x.h), w = x.w * s, h = x.h * s; doc.addImage(urls[pg * o.pp + k], 'JPEG', bx + (bw - w) / 2, by + th + (ih - h) / 2, w, h, 'phl' + x.p.id);
+      doc.setDrawColor(...blue); doc.setLineWidth(0.8); doc.rect(bx, by, bw, rh); doc.line(bx, by + th + ih, bx + bw, by + th + ih);
+      const det = phlDetails(x.p, o), g = (cols === 1 ? [det] : [det.filter(q => q[0] === 'File Name: '), det.filter(q => q[0] !== 'File Name: ')]).filter(q => q.length), tw = bw - 14; let fs = cols === 1 ? 9 : 8.5, lines, wrap;
+      const layout = () => { font(0, fs); lines = doc.splitTextToSize('Description: ' + gnTx(x.p.caption || ''), tw - 2); const ds = Math.min(7.5, fs); wrap = []; doc.setFontSize(ds); g.forEach(q => { let cur = [], cw = 0; q.forEach(([a, b]) => { const w1 = doc.getTextWidth(a + gnTx(b)) * 1.06 + 12; if (cur.length && cw + w1 > tw) { wrap.push(cur); cur = []; cw = 0; } cur.push([a, b]); cw += w1; }); wrap.push(cur); }); return lines.length * fs * 1.18 + wrap.length * ds * 1.2 + 9; };
+      while (layout() > dh && fs > 5) fs -= 0.25; const ds = Math.min(7.5, fs); let ty = by + th + ih + fs + 3;
+      lines.forEach((ln, j) => { font(0, fs); if (j === 0) { font(1, fs, [0, 114, 158]); doc.text('Description:', bx + 7, ty); const w0 = doc.getTextWidth('Description: '); font(0, fs); doc.text(ln.slice(12).trim(), bx + 7 + w0, ty); } else doc.text(ln, bx + 7, ty); ty += fs * 1.18; }); ty += 1.5;
+      wrap.forEach(q => { let tx = bx + 7; q.forEach(([a, b]) => { font(1, ds, [0, 114, 158]); doc.text(a, tx, ty); tx += doc.getTextWidth(a); font(0, ds); doc.text(gnTx(b), tx, ty); tx += doc.getTextWidth(gnTx(b)) + 10; }); ty += ds * 1.2; });
+    });
+    doc.setDrawColor(255, 223, 0); doc.setLineWidth(1.4); doc.line(M, 730, W - M, 730); font(1, 8, [0, 114, 158]); const who = pr.prepared_by ? 'Prepared by: ' + gnTx(pr.prepared_by) : ''; doc.text(`${gnTx(o.ref || 'Attachment ' + letter)} – photo page ${pg + 1} of ${pages}`, 306, 749, {align: 'center'}); if (who) { font(0, 7.5); doc.text(who, 306, 759, {align: 'center'}); }
+  }
+}
+
+/* ---- events ---- */
+document.addEventListener('input', e => {
+  const t = e.target; if (!P || !(isObs(P) || isGn(P)) || S.view !== 'plan') return; const id = t.dataset && (t.dataset.phc || t.dataset.phdt); if (!id) { if (t.dataset && t.dataset.phof) phlSetOpt(t.dataset.phof, t.value); return; }
+  const p = phlList(P).find(x => x.id === id); if (!p || !canEdit(P)) return; const k = t.dataset.phc ? 'phc' : 'phdt'; p[k === 'phc' ? 'caption' : 'date'] = t.value; touch(); $$(`[data-${k}="${id}"]`).forEach(x => { if (x !== t) x.value = t.value; }); if (k === 'phc') phlTouchRow(p);
+});
+document.addEventListener('change', e => {
+  const t = e.target; if (!P || !(isObs(P) || isGn(P)) || S.view !== 'plan' || !t.dataset) return;
+  if (t.dataset.phadd && t.files && t.files.length) { const f = [...t.files], how = t.dataset.phadd; t.value = ''; phlRun(() => how === 'excel' ? phlExcelIn(P, f[0]) : phlAdd(f, how)); return; }
+  if (t.matches('[data-phloc]')) { LS.set('phlloc', t.checked ? '1' : '0'); return; }
+  if (t.dataset.pho === 'pp') { phlSetOpt('pp', +t.value); LS.set('phlpp', t.value); phlRedraw(); } else if (t.dataset.pho) phlSetOpt(t.dataset.pho, t.checked);
+});
+document.addEventListener('keydown', e => { if (!(e.ctrlKey || e.metaKey) || e.key !== 'Enter' || !phlIsPhotoStep()) return; const b = $('.modal [data-o=next], .modal [data-o=done]'), bp = $('.modal [data-o=prev]'); if (b) { e.preventDefault(); const q = e.shiftKey ? bp : b; if (q && !q.disabled) q.click(); return; }
+  const a = $$('#phlog textarea[data-phc]'), i = a.indexOf(document.activeElement); if (i < 0) return; e.preventDefault(); const q = a[i + (e.shiftKey ? -1 : 1)]; if (q) { q.focus(); q.scrollIntoView({block: 'center'}); } });
+['dragenter', 'dragover', 'dragleave', 'drop'].forEach(ev => document.addEventListener(ev, e => {
+  if (!phlIsPhotoStep() || !canEdit(P) || !e.dataTransfer || ![...(e.dataTransfer.types || [])].includes('Files')) return; e.preventDefault(); const z = $('#phdrop'); if (z) z.classList.toggle('over', ev === 'dragenter' || ev === 'dragover');
+  if (ev === 'drop') { const got = phlFromDrop(e.dataTransfer); phlRun(async () => { const f = await got, xl = f.filter(x => /\.xls[xm]?$/i.test(x.name)), im = f.filter(x => !xl.includes(x)); if (im.length) await phlAdd(im, 'drop'); if (xl.length) { if (phlList(P).length) await phlExcelIn(P, xl[0]); else toast('Add the photos first, then the spreadsheet.'); } }); }
+}));
+async function phlClick(act, a) {
+  if (!/^ph/.test(act)) return false; const n = P, L = phlList(n), i = L.findIndex(p => p.id === a.dataset.id), p = L[i];
+  switch (act) {
+    case 'phone': phlOne(a.dataset.id); return true;
+    case 'phup': case 'phdown': { const j = act === 'phup' ? i - 1 : i + 1; if (i < 0 || j < 0 || j >= L.length) return true; [L[i], L[j]] = [L[j], L[i]]; touch(); phlRedraw(); return true; }
+    case 'phomit': if (p) { if (p.omit) delete p.omit; else p.omit = true; touch(); phlRedraw(); } return true;
+    case 'phdel': if (p && await ask('Remove photo?', `Remove ${p.fn || 'this photo'} from the report? To keep it here but not in the report, use “Leave out”.`, 'Remove', 1)) { L.splice(L.indexOf(p), 1); touch(); await phlForget(p); phlRedraw(); } return true;
+    case 'phclear': if (await ask('Remove all photos?', `Remove all ${L.length} photos and their descriptions from this report?`, 'Remove all', 1)) { const all = L.splice(0); touch(); for (const x of all) await phlForget(x); phlRedraw(); } return true;
+    case 'phsort': if (await ask('Sort photos?', 'Re-order all photos by file name?', 'Sort')) { L.sort((x, y) => (x.fn || '').localeCompare(y.fn || '', undefined, {numeric: true, sensitivity: 'base'})); touch(); phlRedraw(); } return true;
+    case 'phtonotes': if (p) { if ((n.data.photos || []).length >= GN_MAX_PAGES) { toast(`Up to ${GN_MAX_PAGES} pages of notes.`); return true; } L.splice(i, 1); (n.data.photos = n.data.photos || []).push({...p, rot: p.rot || 0}); touch(); phlRedraw(); toast('Moved to 📝 Handwritten notes on the Notes page.'); } return true;
+    case 'phtosite': { const k = Number(a.dataset.i), q = (n.data.photos || [])[k]; if (q) { if (L.length >= PHL_MAX) { toast(`Up to ${PHL_MAX} site photos.`); return true; } n.data.photos.splice(k, 1); L.push(q.rot ? await phlTurnStored(q) : q); touch(); phlRedraw(); toast('Moved to 📷 Site photos.'); } return true; }
+    case 'phxout': phlRun(() => phlExcelOut(n)); return true;
+    case 'phzip': phlRun(() => phlSaveProject(n)); return true;
+    case 'phword': phlRun(() => phlWordLog(n)); return true;
+  }
+  return false;
+}
+async function phlTurnStored(q) { // a turned page of notes becomes an upright photo
+  const b = await photoBlob(q); if (!b) return q; const im = await gnImage(b), side = q.rot % 180, r = await phlFit((g, w, h) => gnDrawTurned(g, im, q.rot, 0, 0, w, h), side ? im.height : im.width, side ? im.width : im.height, 900), id = uid(); await DB.set(phKey(id), r.blob);
+  await phlForget(q); return {...q, id, rot: 0, w: r.w, h: r.h, path: undefined};
+}
+async function phlForget(p) { try { await DB.set(phKey(p.id), undefined); } catch (e) {} if (PH_URL[p.id]) { URL.revokeObjectURL(PH_URL[p.id]); delete PH_URL[p.id]; } if (S.mode === 'live' && p.path && S.online) Live.sb.storage.from('hn-photos').remove([p.path]).catch(() => {}); }
 
 /* ---------- library (PC editable table) ---------- */
 let LIB = null; // working copy
@@ -3372,6 +3691,7 @@ document.addEventListener('click', async e => {
   if (await obsClick(act, a, i)) return;
   if (await hzClick(act, a, i)) return;
   if (await gnClick(act, a, i)) return;
+  if (P && (isObs(P) || isGn(P)) && await phlClick(act, a)) return;
   switch (act) {
     case 'menu': openMenu(); break;
     case 'install': closeModal(); installApp(); break;
@@ -3400,7 +3720,7 @@ document.addEventListener('click', async e => {
     case 'reviewed': P.status = 'reviewed'; P.reviewed_at = new Date().toISOString(); P.reviewed_by = S.me.id; P._dirty = true; await saveNotes(); queueSync(200); render(); toast('Marked reviewed'); break;
     case 'reopen': if (await ask('Reopen to edit?', 'The plan goes back to draft. Submit it again when you are done, and the PM gets the new version.', 'Reopen')) { P.status = 'draft'; touch(); render(); } break;
     case 'dup': newPlan(P); toast('Copied. Signatures and dates were cleared.'); break;
-    case 'delplan': if (await ask('Delete plan?', 'This deletes the plan for everyone. It can’t be undone.', 'Delete', 1)) { if (S.mode === 'demo' || P._local) delete S.notes[P.id]; else { P._deleted = true; } S.outbox = S.outbox.filter(o => o.id !== P.id); await DB.set(key('outbox'), S.outbox); await saveNotes(); queueSync(200); if (isObs(P) || isHaz(P) || isGn(P)) { for (const ph of P.data.photos || []) { try { await DB.set(phKey(ph.id), undefined); } catch (e) {} } if (S.mode === 'live' && S.online) { const paths = (P.data.photos || []).map(x => x.path).filter(Boolean); if (paths.length) Live.sb.storage.from('hn-photos').remove(paths).catch(() => {}); } go(isHaz(P) ? 'hazlist' : isGn(P) ? 'gnlist' : 'obslist', null, true); } else go('list', null, true); } break;
+    case 'delplan': if (await ask('Delete plan?', 'This deletes the plan for everyone. It can’t be undone.', 'Delete', 1)) { if (S.mode === 'demo' || P._local) delete S.notes[P.id]; else { P._deleted = true; } S.outbox = S.outbox.filter(o => o.id !== P.id); await DB.set(key('outbox'), S.outbox); await saveNotes(); queueSync(200); if (isObs(P) || isHaz(P) || isGn(P)) { for (const ph of [...(P.data.photos || []), ...(P.data.sitePhotos || [])]) { try { await DB.set(phKey(ph.id), undefined); } catch (e) {} } if (S.mode === 'live' && S.online) { const paths = (P.data.photos || []).map(x => x.path).filter(Boolean); if (paths.length) Live.sb.storage.from('hn-photos').remove(paths).catch(() => {}); } go(isHaz(P) ? 'hazlist' : isGn(P) ? 'gnlist' : 'obslist', null, true); } else go('list', null, true); } break;
     // library
     case 'libadd': LIB.unshift({id: 'L' + uid().slice(0, 8), name: '', kind: 'Activity', loc: 'Field', desc: '', resp: 'Employee', risk: '', control: '', residual: '', active: true}); LS.set('libq', ''); viewLibrary($('#app')); $('[data-li="0"] textarea').focus(); break;
     case 'libdel': if (!libFilled(LIB[i])) { LIB.splice(i, 1); viewLibrary($('#app')); $$('[data-act=libsave],[data-act=libundo]').forEach(b => b.disabled = JSON.stringify(LIB) === JSON.stringify(S.cfg.library)); break; } if (await ask('Delete row?', `Delete “${LIB[i].name}” from the library? Plans that already use it keep their copy. (Untick “In use” instead to hide it without deleting.)`, 'Delete', 1)) { LIB.splice(i, 1); viewLibrary($('#app')); } break;
