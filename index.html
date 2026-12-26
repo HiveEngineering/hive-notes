@@ -82,12 +82,20 @@ input:disabled,textarea:disabled,select:disabled{opacity:.85;background:transpar
 .tile:hover{border-color:var(--blue)}
 .tile b{font-size:19px}.tile .ic{width:46px;height:46px;border-radius:12px;background:var(--light);display:grid;place-items:center}
 .tile.soon{cursor:default;opacity:.65}
-.secs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:14px 0}
-@media(max-width:600px){.secs{grid-template-columns:1fr}}
-.tile.sec{min-height:170px;border-top:6px solid var(--blue)}
-.tile.sec b{font-size:22px}
-.tile.sec[data-sec=safety]{border-top-color:var(--green)}
-.tile.sec.soon{border-top-color:var(--line)}
+.secs{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:12px;margin:14px 0;max-width:900px}
+@media(max-width:480px){.secs{grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}}
+.sec{aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:10px 6px;text-align:center;background:var(--card);color:var(--ink);border:1px solid var(--line);border-top:5px solid var(--blue);border-radius:14px;cursor:pointer}
+.sec:hover{border-color:var(--blue)}.sec b{font-size:15px;line-height:1.2;min-height:2.4em;display:flex;align-items:center}.sec svg{width:42px;height:42px}.sec svg.wide{width:58px}
+.sec[data-sec=safety]{border-top-color:var(--green)}
+.sec.soon{border-style:dashed;border-top-color:var(--line);background:transparent;color:var(--muted)}
+@media(max-width:480px){.sec b{font-size:13.5px}.sec svg{width:36px;height:36px}.sec svg.wide{width:50px}}
+.opent{display:flex;gap:5px;overflow-x:auto;scrollbar-width:none;align-items:center}.opent::-webkit-scrollbar{display:none}
+.ot{flex:none;display:flex;align-items:center;border-radius:9px;background:#ffffff55;color:var(--navy);height:36px}
+.ot button{border:0;background:none;color:inherit;font-weight:600;font-size:14px;cursor:pointer;height:36px;display:flex;align-items:center;gap:6px;padding:0 4px 0 9px;white-space:nowrap}.ot button.x{padding:0 9px 0 5px;font-size:13px;opacity:.7}.ot button.x:hover{opacity:1}
+.ot svg{width:18px;height:18px}.ot svg.wide{width:26px}.ot.on{background:var(--navy);color:#fff}
+@media(max-width:900px){.top{flex-wrap:wrap;row-gap:4px}.opent{order:9;flex:1 0 100%}}
+.hzsus{margin:2px 0 8px}.hzsus>summary{list-style:none;display:inline-flex;gap:8px;min-height:36px;align-items:center;font-weight:600;font-size:14px;color:var(--muted)}.hzsus>summary::-webkit-details-marker{display:none}
+.hzsus>summary::before{content:'+';width:22px;height:22px;border-radius:6px;border:1px solid var(--line);background:var(--field);color:var(--ink);display:grid;place-items:center;font-weight:700;line-height:1}.hzsus[open]>summary::before{content:'–'}
 .tile .chip{align-self:flex-start}
 .tile.soon:hover{border-color:var(--line)}
 .tabs{display:flex;gap:6px;overflow-x:auto;margin:8px 0 4px;padding-bottom:2px}
@@ -138,7 +146,7 @@ input:disabled,textarea:disabled,select:disabled{opacity:.85;background:transpar
 .hztabs button{flex:0 0 auto;border:1px solid var(--line);background:var(--card);color:inherit;border-radius:99px;padding:7px 12px;font:inherit;font-size:14px;cursor:pointer;white-space:nowrap}
 .hztabs button.on{background:var(--blue);border-color:var(--blue);color:var(--navy);font-weight:700}
 .hztabs .n{display:inline-block;min-width:18px;padding:0 5px;border-radius:99px;background:var(--light);color:var(--ink);font-size:12px;text-align:center}
-.hzroombar{display:flex;gap:6px;align-items:flex-end;flex-wrap:nowrap;position:sticky;top:64px;z-index:5;padding:8px 10px}.hzroombar select{min-height:40px}
+.hzroombar{display:flex;gap:6px;align-items:flex-end;flex-wrap:nowrap;position:sticky;top:calc(var(--hdr,56px) + 8px);z-index:5;padding:8px 10px}.hzroombar select{min-height:40px}
 .hzent{border:1px solid var(--line);border-left:4px solid var(--blue);border-radius:10px;padding:8px 10px;margin:8px 0}
 .hzphr{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line)}.hzphr img{width:96px;height:72px;object-fit:cover;border-radius:6px;background:var(--field);flex:none}.hzphr select,.hzphr input{width:100%;min-height:38px;margin-bottom:4px}
 .hzrs{padding:8px 0;border-top:1px solid var(--line)}.hzrs>input{margin-top:6px;min-height:38px}.linkb{background:none;border:0;padding:4px 0;color:inherit;font:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--blue)}.chip.hzfound{background:#ffe9d6;color:#8a3b00}
@@ -243,7 +251,7 @@ table.ed td{padding:4px;border-bottom:1px solid var(--line);vertical-align:top}
 table.ed td input,table.ed td select,table.ed td textarea{margin:0;font-size:14px;min-height:38px;padding:6px 8px}
 table.ed td textarea{min-height:60px}
 .tblwrap{max-height:70vh;overflow:auto;border:1px solid var(--line);border-radius:12px;background:var(--card)}
-.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0;position:sticky;top:56px;z-index:5;background:var(--bg);padding:8px 0}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0;position:sticky;top:var(--hdr,56px);z-index:5;background:var(--bg);padding:8px 0}
 .toolbar input[type=search]{max-width:280px;margin:0}
 .toolbar select{width:auto;margin:0}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--navy);color:#fff;padding:10px 16px;border-radius:12px;z-index:80;max-width:92vw;box-shadow:0 6px 20px #0005}
@@ -276,7 +284,7 @@ details>summary{cursor:pointer;font-weight:600;min-height:36px;display:flex;alig
 <script>
 {
 'use strict';
-const VERSION = '0.8.0';
+const VERSION = '0.9.0';
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -427,6 +435,13 @@ const Demo = {
   async downloadDoc(path) { const b = await DB.get('demo:docblob:' + path); if (!b) throw new Error('File missing'); return b; }
 };
 
+function syncMerge(t, s) {
+  const obj = x => x && typeof x === 'object', same = (a, b) => obj(a) && obj(b) && Array.isArray(a) === Array.isArray(b);
+  if (Array.isArray(s)) { const by = new Map(t.filter(x => obj(x) && x.id).map(x => [x.id, x])); const out = s.map((v, i) => { let o = t[i]; if (obj(v) && v.id) { o = by.get(v.id); by.delete(v.id); } else if (obj(o) && o.id) o = null; return same(o, v) ? syncMerge(o, v) : v; }); t.splice(0, t.length, ...out); return t; }
+  Object.keys(t).forEach(k => { if (!(k in s)) delete t[k]; });
+  Object.keys(s).forEach(k => { t[k] = same(t[k], s[k]) ? syncMerge(t[k], s[k]) : s[k]; });
+  return t;
+}
 /* ---------- live backend (Supabase) ---------- */
 const Live = {
   sb: null,
@@ -464,7 +479,7 @@ const Live = {
     const seen = new Set();
     nt.data.forEach(r => { seen.add(r.id); const l = S.notes[r.id];
       if (!l) S.notes[r.id] = r;
-      else if ((!l._dirty && !l._queued && !l._deleted) || new Date(r.updated_at) > new Date(l.updated_at)) { Object.keys(l).forEach(k => delete l[k]); Object.assign(l, r); } // in place: the open editor keeps the same object
+      else if ((!l._dirty && !l._queued && !l._deleted) || new Date(r.updated_at) > new Date(l.updated_at)) syncMerge(l, r); // in place, at every level: open screens and dialogs keep working on the same objects
     });
     Object.values(S.notes).forEach(n => { if (!seen.has(n.id) && !n._dirty && !n._queued && !n._local) delete S.notes[n.id]; });
     await saveNotes();
@@ -552,24 +567,54 @@ async function saveFile(blob, filename) {
 
 /* ---------- navigation ---------- */
 function go(view, param, replace) {
+  tabKeepY();
   S.view = view; S.param = param ?? null;
   try { history[replace ? 'replaceState' : 'pushState']({view, param: S.param}, ''); } catch (e) {}
   render(); window.scrollTo(0, 0);
 }
-addEventListener('popstate', e => { if ($('#layer').innerHTML) { closeModal(); try { history.pushState({view: S.view, param: S.param}, ''); } catch (x) {} return; } const st = e.state || {view: 'home'}; S.view = st.view; S.param = st.param; render(); });
+addEventListener('popstate', e => { tabKeepY(); if ($('#layer').innerHTML) { closeModal(); try { history.pushState({view: S.view, param: S.param}, ''); } catch (x) {} return; } const st = e.state || {view: 'home'}; S.view = st.view; S.param = st.param; render(); });
 
+/* open sections: one tab in the header for each section in use; a tab goes back to the page it was left on */
+let TABS = null; const TABY = {};
+const tabsKey = () => 'tabs:' + S.mode + ':' + (S.me ? S.me.id : '');
+const secOfView = (v, p) => v === 'plan' ? ((S.notes[p] || {}).section || '') : (SECS.find(x => x[3] && x[3] === v) || [])[0] || '';
+function tabList() { if (!TABS || TABS.key !== tabsKey()) { let l = []; try { l = JSON.parse(LS.get(tabsKey()) || '[]'); } catch (e) {} TABS = {key: tabsKey(), l: l.filter(t => t && SECS.some(x => x[0] === t.k && x[3]))}; } return TABS.l; }
+const tabSave = () => LS.set(tabsKey(), JSON.stringify(tabList()));
+function tabKeepY() { if (!S.me || S.me.noProfile) return; const k = secOfView(S.view, S.param); if (k) TABY[k] = scrollY; }
+function tabNote() { // remember where each section is
+  const k = secOfView(S.view, S.param); if (!k) return; const l = tabList(), t = l.find(x => x.k === k);
+  if (t && t.v === S.view && t.p === S.param) return;
+  if (t) { t.v = S.view; t.p = S.param; } else l.push({k, v: S.view, p: S.param}); tabSave();
+}
+function tabGo(k) {
+  const t = tabList().find(x => x.k === k); if (!t || (secOfView(S.view, S.param) === k)) return;
+  const y = TABY[k] || 0, gone = t.v === 'plan' && (!S.notes[t.p] || S.notes[t.p]._deleted); LIB = REG = TPL = EM = null;
+  if (gone) go(SECS.find(x => x[0] === k)[3]); else { go(t.v, t.p); scrollTo(0, y); }
+}
+function tabClose(k) {
+  const l = tabList(), i = l.findIndex(x => x.k === k); if (i < 0) return; const cur = secOfView(S.view, S.param) === k; l.splice(i, 1); tabSave(); delete TABY[k];
+  if (!cur) return topbar(); const n = l[i] || l[i - 1]; if (n) tabGo(n.k); else go('home');
+}
+function tabsHtml() {
+  const l = tabList(), cur = secOfView(S.view, S.param); if (!l.length) return '';
+  return `<nav class="opent" aria-label="Open sections">${l.map(t => { const x = SECS.find(y => y[0] === t.k); return `<span class="ot ${t.k === cur ? 'on' : ''}" data-tab="${t.k}"><button data-act="tabgo" data-k="${t.k}" ${t.k === cur ? 'aria-current="page"' : ''}>${ICONS[t.k]}${esc(x[2])}</button><button class="x" data-act="tabx" data-k="${t.k}" aria-label="Close ${esc(x[1])}">✕</button></span>`; }).join('')}</nav>`;
+}
 function topbar() {
   const t = $('#top');
   if (!S.me || S.me.noProfile) { t.innerHTML = `<div class="brand">${logoHtml()}<span>Hive-Notes</span></div><span class="ver" title="App version">v${VERSION}</span>`; return; }
   const q = S.mode === 'demo' ? 0 : S.outbox.length + Object.values(S.notes).filter(n => n._dirty && !n._queued).length;
-  t.innerHTML = `<button class="brand" data-go="home" aria-label="Home">${logoHtml()}<span>Hive-Notes</span></button><span class="ver" title="App version">v${VERSION}</span><div class="sp"></div>
+  t.innerHTML = `<button class="brand" data-go="home" aria-label="Home">${logoHtml()}<span>Hive-Notes</span></button><span class="ver" title="App version">v${VERSION}</span>${tabsHtml()}<div class="sp"></div>
     ${S.mode === 'demo' ? '<span class="badge hide-sm">Demo mode</span>' : ''}
     <span class="badge ${S.online ? '' : 'off'}" title="${S.online ? 'Connected' : 'No connection – working offline'}">${S.online ? (S.syncing ? 'Syncing…' : 'Online') : 'Offline'}${q ? ' · ' + q + ' waiting' : ''}</span>
     <button class="iconbtn" data-act="menu" aria-label="Menu">☰</button>`;
+  const on = $('.ot.on'), bar = $('.opent'); if (on && bar.scrollWidth > bar.clientWidth) bar.scrollLeft = on.offsetLeft - bar.offsetLeft - 20;
+  document.documentElement.style.setProperty('--hdr', t.offsetHeight + 'px');
 }
+addEventListener('resize', () => document.documentElement.style.setProperty('--hdr', $('#top').offsetHeight + 'px'));
 const logoHtml = () => LOGO_IMG ? `<img src="${LOGO_IMG}" alt="Hive">` : LOGO_SVG;
 
 function render() {
+  const inApp = S.me && !S.me.noProfile && !S.needPassword; if (inApp) tabNote();
   topbar();
   const app = $('#app');
   if (S.needPassword && S.me) return viewSetPassword(app);
@@ -577,6 +622,7 @@ function render() {
   if (S.me.noProfile) return viewNoProfile(app);
   const v = VIEWS[S.view] || VIEWS.home; v(app);
   const st = $('.steps'), on = st && $('.steps .on'); // keep the current step tab in view on narrow screens
+  const ht = $('.hztabs'), ho = ht && $('.hztabs .on'); if (ho && ht.scrollWidth > ht.clientWidth) ht.scrollLeft += ho.getBoundingClientRect().left - ht.getBoundingClientRect().left - (ht.clientWidth - ho.offsetWidth) / 2;
   if (on && st.scrollWidth > st.clientWidth) st.scrollLeft += on.getBoundingClientRect().left - st.getBoundingClientRect().left - (st.clientWidth - on.offsetWidth) / 2;
 }
 
@@ -657,33 +703,17 @@ const ICONS = {
   esa: '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V8l7-5 7 5v13"/><path d="M9 21v-6h6v6"/></svg>',
   observation: '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
   notes: '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg>',
+  wetlands: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 11.5C6 11 4.8 9.2 5 7.2 5.2 4.8 7 3 9.3 3c2.4 0 4.2 1.8 4.2 4.1 0 1.3-.5 2.2-.5 3.1 0 1 .9 1.6 2.2 1.6 2.6 0 4.6-.9 6.3-2.8.5 5.8-2.9 9.5-8.3 9.5-4.3 0-7-2-7-4.5 0-1.1.8-2 2.3-2.5z"/><path d="M5.1 6.5 1.8 7.6 5.3 9"/><circle cx="9.3" cy="6.5" r=".7" fill="currentColor" stroke="none"/><path d="M12 14.5c1.6.8 3.6.6 5-.6"/><path d="M2 21.5c1.7-1 3.3-1 5 0s3.3 1 5 0 3.300-1 5 0 3.300 1 5 0"/></svg>',
+  water: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 9 6.5 3.5 10 7.300 14.500 2.500 22.500 9"/><path d="M11 9.500c-2.500 2.200 3.500 3 .5 5.300C9 16.700 4 17.500 3 21.500M14 9.500c-.5 2 6 2.800 4.500 6-.8 1.800-.8 4-.3 6"/><path d="M8.500 20.800c.9-.7 1.800-.7 2.700 0s1.800.7 2.700 0M11.800 17c.7-.5 1.500-.5 2.200 0"/></svg>',
+  cd: '<svg class="wide" viewBox="0 0 36 22" aria-hidden="true"><text x="18" y="17" text-anchor="middle" font-size="17" font-weight="800" font-family="Figtree,Arial,sans-serif" fill="currentColor">C&amp;D</text></svg>',
   admin: '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6"/><path d="M19 8v6M16 11h6"/></svg>'
 };
+// [key, title, short name on the tab, start page ('' = coming later)]
+const SECS = [['safety', 'Safety', 'Safety', 'list'], ['esa', 'Phase I ESA', 'ESA', ''], ['hazmat', 'HazMat', 'HazMat', 'hazlist'], ['observation', 'Observation', 'Observation', 'obslist'], ['notes', 'General Notes', 'Notes', 'gnlist'],
+  ['wetlands', 'Wetlands', 'Wetlands', ''], ['water', 'Water Sampling', 'Water', ''], ['cd', 'C&D Monitoring', 'C&D', '']];
 function viewHome(app) {
-  const mine = Object.values(S.notes).filter(n => n.owner === S.me.id && !n._deleted && n.section === 'safety');
-  const hzDrafts = Object.values(S.notes).filter(n => n.owner === S.me.id && !n._deleted && isHaz(n) && n.status === 'draft').length;
-  const hzReview = Object.values(S.notes).filter(n => n.pm === S.me.id && isHaz(n) && n.status === 'submitted' && !n._deleted).length;
-  const obsDrafts = Object.values(S.notes).filter(n => n.owner === S.me.id && !n._deleted && isObs(n) && n.status === 'draft').length;
-  const obsReview = Object.values(S.notes).filter(n => n.pm === S.me.id && isObs(n) && n.status === 'submitted' && !n._deleted).length;
-  const gnDrafts = Object.values(S.notes).filter(n => n.owner === S.me.id && !n._deleted && isGn(n) && n.status === 'draft').length;
-  const gnReview = Object.values(S.notes).filter(n => n.pm === S.me.id && isGn(n) && n.status === 'submitted' && !n._deleted).length;
-  const drafts = mine.filter(n => n.status === 'draft').length;
-  const toReview = Object.values(S.notes).filter(n => n.pm === S.me.id && n.status === 'submitted' && !n._deleted && n.section === 'safety').length;
-  const sec = (key, title, desc, live, chips = '') => live
-    ? `<button class="tile sec" data-go="${key === 'observation' ? 'obslist' : key === 'hazmat' ? 'hazlist' : key === 'notes' ? 'gnlist' : 'list'}" data-sec="${key}"><span class="ic">${ICONS[key]}</span><b>${title}</b><span class="muted">${desc}</span><span class="row">${chips}</span></button>`
-    : `<div class="tile sec soon" aria-disabled="true"><span class="ic">${ICONS[key]}</span><b>${title}</b><span class="muted">${desc}</span><span class="chip">Coming later</span></div>`;
   app.innerHTML = `<h1>Hi ${esc((S.me.full_name || '').split(' ')[0])}</h1><p class="lead">Choose a section.</p>
-  <div class="secs">
-    ${sec('safety', 'Safety', 'Health &amp; Safety Plan and Hazard Assessment, signed on the screen and emailed to the project manager.', true,
-      (drafts ? `<span class="chip draft">${drafts} draft${drafts > 1 ? 's' : ''}</span>` : '') + (toReview ? `<span class="chip submitted">${toReview} to review</span>` : ''))}
-    ${sec('esa', 'Phase I ESA', 'Site visit notes for Phase I Environmental Site Assessments.', false)}
-    ${sec('hazmat', 'HazMat', 'Room-by-room regulated materials (designated substances) surveys: asbestos, paint, lead, mercury, PCBs, ODS and more, with samples and photos.', true,
-      (hzDrafts ? `<span class="chip draft">${hzDrafts} draft${hzDrafts > 1 ? 's' : ''}</span>` : '') + (hzReview ? `<span class="chip submitted">${hzReview} to review</span>` : ''))}
-    ${sec('observation', 'Observation', 'Site Observation Reports with photographs, exported to Word and emailed to the project manager.', true,
-      (obsDrafts ? `<span class="chip draft">${obsDrafts} draft${obsDrafts > 1 ? 's' : ''}</span>` : '') + (obsReview ? `<span class="chip submitted">${obsReview} to review</span>` : ''))}
-    ${sec('notes', 'General Notes', 'Typed notes or photos of handwritten field notes, signed and emailed to the project manager as a PDF.', true,
-      (gnDrafts ? `<span class="chip draft">${gnDrafts} draft${gnDrafts > 1 ? 's' : ''}</span>` : '') + (gnReview ? `<span class="chip submitted">${gnReview} to review</span>` : ''))}
-  </div>
+  <div class="secs">${SECS.map(([k, t, , v]) => `<button class="sec ${v ? '' : 'soon'}" data-sec="${k}" ${v ? `data-go="${v}"` : `data-act="soon" data-t="${esc(t)}" aria-label="${esc(t)}, coming later"`}>${ICONS[k]}<b>${esc(t)}</b></button>`).join('')}</div>
   <div class="row" style="margin-top:18px">${isAdmin() ? '<button class="btn" data-go="admin">Admin</button>' : ''}<button class="btn" data-go="library">Activities &amp; hazards library</button><button class="btn" data-go="docs">SOP / SWP documents</button></div>
   ${S.mode === 'demo' ? `<div class="band small"><b>Demo mode.</b> Nothing is sent and the sample people are made up. Switch who you are viewing as from the ☰ menu to see the field, PM and admin views.</div>` : ''}`;
 }
@@ -1610,8 +1640,15 @@ const HZ_SUBS = [
   ['asbestos', 'Asbestos', 'Samples always collected', '#00ADEF'], ['paint', 'Paint', 'Lead paint – samples always collected', '#C2D64A'],
   ['lead', 'Lead – Bulk', 'Lead swabs and lead equipment', '#58595B'], ['mercury', 'Mercury – Bulk', 'Thermostats · Fluorescent bulbs · Bulk mercury', '#9aa4a8'],
   ['pcb', 'PCBs', 'Light ballasts · bulk samples when collected', '#FFDF00'], ['ods', 'Ozone Depleting Substances', 'Equipment enumeration', '#7fd3f3'],
-  ['other', 'Other', 'Smoke detectors · Mould · Rodents · Silica · UFFI · Wood · Chemicals · Ash & soot', '#0F2A36']];
-const HZ_ASSESS = [['destructive', 'Destructive'], ['semi', 'Semi-destructive'], ['non', 'Non-Destructive'], ['visual', 'Visual Only']];
+  ['other', 'Other', 'Smoke detectors · Mould · Rodents · Silica · UFFI · Wood · Chemicals · Ash & soot', '#0F2A36'],
+  ['genobs', 'General Observations', 'Extra notes for the whole survey', '#81DBFF']];
+const HZ_RSUBS = HZ_SUBS.filter(s => s[0] !== 'genobs'); // the ones recorded by room
+const HZ_ASSESS = [['destructive', 'Destructive'], ['semi', 'Semi-destructive'], ['non', 'Non-Destructive/Re-assessment'], ['visual', 'Visual Only']];
+// Destructive / Semi-destructive work leaves these out of the asbestos samples, unless Non-Destructive/Re-assessment or Visual Only is ticked too
+const HZ_SKIP = ['unit', 'cond', 'fri', 'acc'];
+const hzShort = d => { const a = d.assess || []; return (a.includes('destructive') || a.includes('semi')) && !a.includes('non') && !a.includes('visual'); };
+// the columns to show; one that already holds a value for any of these items stays, so nothing recorded is ever hidden
+const hzCols = (d, t, its) => t.sub === 'asbestos' && hzShort(d) ? t.cols.filter(([k]) => !HZ_SKIP.includes(k) || its.some(it => String(it[k] || '').trim())) : t.cols;
 const HZ_STRUCT = ['Concrete', 'Metal', 'Brick', 'Wood'], HZ_HEAT = ['Individual Propane', 'Electrical Heaters', 'Forced Air', 'Radiant', 'Heat Pump'], HZ_FUEL = ['Coal', 'Furnace Oil', 'Propane', 'Wood', 'Natural Gas'];
 const hzItems = (d, k) => (d.items && d.items[k]) || [];
 const hzRoom = d => { const r = LS.get('hzroom:' + P.id); return (d.rooms || []).find(x => x.id === r) ? r : ((d.rooms || [])[0] || {}).id; };
@@ -1693,10 +1730,10 @@ function hzHub(n, ed) {
    <button type="button" class="hzsq bld" data-hzgo="building">${HZ_ICON.building}<b>Building information</b><span class="muted small">Construction, structure, heating, tanks</span></button>
    <button type="button" class="hzsq bld" data-hzgo="plan">${HZ_ICON.plan}<b>Floor plan</b><span class="muted small">${(() => { const fl = ((d.plan || {}).floors || []).filter(f => f.rooms.length || f.bg); return fl.length ? fl.map(f => `${esc(f.name)}: ${f.rooms.length ? `${f.rooms.length} room${f.rooms.length > 1 ? 's' : ''}` : ''}${f.bg ? (f.rooms.length ? ' + ' : '') + 'imported plan' : ''}`).join(' · ') : 'Sketch rooms, doors, windows and sample locations'; })()}</span></button>
    <button type="button" class="hzsq bld" data-hzgo="report">${HZ_ICON.report}<b>Report details</b><span class="muted small">${(() => { const k = HZ_RS.filter(([k]) => hzSecState(d, k).result).length; return k ? `${k} of ${HZ_RS.length} sections marked` : 'Building description, found / none found, photos'; })()}</span></button>
-   ${HZ_SUBS.map(([k, l, h, col]) => { const cnt = hzSubCount(d, k); return `<button type="button" class="hzsq" data-hzgo="${k}" style="--acc:${col}"><span class="hzbar"></span><b>${esc(l)}</b><span class="muted small">${esc(h)}</span>${cnt ? `<span class="chip submitted">${cnt}</span>` : ''}</button>`; }).join('')}
+   ${HZ_SUBS.map(([k, l, h, col]) => { const cnt = k === 'genobs' ? (hzT(d.genObs) ? '✓' : '') : hzSubCount(d, k); return `<button type="button" class="hzsq" data-hzgo="${k}" style="--acc:${col}"><span class="hzbar"></span><b>${esc(l)}</b><span class="muted small">${esc(h)}</span>${cnt ? `<span class="chip submitted">${cnt}</span>` : ''}</button>`; }).join('')}
   </div>
-  ${(d.rooms || []).length ? `<div class="card"><h2 style="margin-top:0">Rooms</h2><div class="tablewrap"><table class="ed"><thead><tr><th>Room #/Description</th>${HZ_SUBS.map(s => `<th>${esc(s[1].split(' ')[0])}</th>`).join('')}<th>Photos</th></tr></thead><tbody>
-   ${d.rooms.map(r => `<tr><td><b>${esc(r.name)}</b></td>${HZ_SUBS.map(s => `<td style="text-align:center">${hzSubCount(d, s[0], r.id) || ''}</td>`).join('')}<td style="text-align:center">${d.photos.filter(p => p.room === r.id).length || ''}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
+  ${(d.rooms || []).length ? `<div class="card"><h2 style="margin-top:0">Rooms</h2><div class="tablewrap"><table class="ed"><thead><tr><th>Room #/Description</th>${HZ_RSUBS.map(s => `<th>${esc(s[1].split(' ')[0])}</th>`).join('')}<th>Photos</th></tr></thead><tbody>
+   ${d.rooms.map(r => `<tr><td><b>${esc(r.name)}</b></td>${HZ_RSUBS.map(s => `<td style="text-align:center">${hzSubCount(d, s[0], r.id) || ''}</td>`).join('')}<td style="text-align:center">${d.photos.filter(p => p.room === r.id).length || ''}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
   <div class="row" style="justify-content:flex-end"><button type="button" class="btn pri" data-hzgo="send">${ed ? `Review &amp; send${pr.length ? ` (${pr.length} to fix)` : ''} →` : 'Summary →'}</button></div>`;
 }
 function hzInfo(n, ed) {
@@ -1708,7 +1745,8 @@ function hzInfo(n, ed) {
    <label class="f">Surveyor(s)<input type="text" data-f="surveyors" value="${esc(d.surveyors || '')}"></label>
    ${ed ? `<div class="row small" style="margin:-2px 0 10px"><select data-addsurv style="max-width:260px;min-height:36px"><option value="">+ Add a Hive surveyor…</option>${S.staff.filter(s => s.active !== false).map(s => `<option value="${esc(s.id)}">${esc(s.full_name)}</option>`).join('')}</select></div>` : ''}
    ${fld('Site contact (name and position)', 'siteContact', d.siteContact)}
-   <div class="f">Type of assessment<div class="row" style="gap:16px;margin-top:6px">${HZ_ASSESS.map(([k, l]) => `<label class="chk"><input type="checkbox" data-hzassess="${k}" ${(d.assess || []).includes(k) ? 'checked' : ''}> ${l}</label>`).join('')}</div></div></div>
+   <div class="f">Type of assessment<div class="row" style="gap:16px;margin-top:6px">${HZ_ASSESS.map(([k, l]) => `<label class="chk"><input type="checkbox" data-hzassess="${k}" ${(d.assess || []).includes(k) ? 'checked' : ''}> ${l}</label>`).join('')}</div>
+   <p class="small muted" style="margin:6px 0 0;font-weight:400">With Destructive or Semi-destructive only, asbestos samples leave out unit, condition, friability and accessibility. Tick Non-Destructive/Re-assessment or Visual Only to include them.</p></div></div>
    <div class="row" style="justify-content:flex-end"><button type="button" class="btn pri" data-hzgo="hub">Done – go to substances →</button></div>`;
 }
 function hzBuilding(n, ed) {
@@ -1737,21 +1775,24 @@ function hzRoomBar(n, ed) {
 }
 function hzEntry(n, ed, t, it, idx) {
   const d = n.data, ph = d.photos.filter(p => p.ref === it.id);
-  return `<div class="hzent"><div class="hzfields">${t.cols.map(([k, l, , type, opts]) => `<label class="f hzf ${k === 'desc' || k === 'loc' || k === 'notes' ? 'wide' : ''}">${esc(l)}${type === 'sel' ? `<select data-hz="${t.k}" data-id="${esc(it.id)}" data-k="${k}">${opts.map(o => `<option ${String(it[k] || '') === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>` : `<input type="text" data-hz="${t.k}" data-id="${esc(it.id)}" data-k="${k}" value="${esc(it[k] || '')}" ${type === 'sid' ? 'class="sid"' : ''}>`}</label>`).join('')}</div>
+  return `<div class="hzent"><div class="hzfields">${hzCols(d, t, [it]).map(([k, l, , type, opts]) => `<label class="f hzf ${k === 'desc' || k === 'loc' || k === 'notes' ? 'wide' : ''}">${esc(l)}${type === 'sel' ? `<select data-hz="${t.k}" data-id="${esc(it.id)}" data-k="${k}">${opts.map(o => `<option ${String(it[k] || '') === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>` : `<input type="text" data-hz="${t.k}" data-id="${esc(it.id)}" data-k="${k}" value="${esc(it[k] || '')}" ${type === 'sid' ? 'class="sid"' : ''}>`}</label>`).join('')}</div>
    <div class="row" style="gap:6px;margin-top:4px">${ph.map(p => `<span class="hzth"><img data-thumb="${esc(p.id)}" alt="Photo">${ed ? `<button type="button" class="x" data-act="hzphdel" data-id="${esc(p.id)}" aria-label="Remove photo">✕</button>` : ''}</span>`).join('')}
    ${ed ? `<label class="btn sm">📷 Photo<input type="file" accept="image/*" capture="environment" data-hzphoto="${esc(it.id)}" hidden></label><label class="btn sm">🖼 Add<input type="file" accept="image/*" multiple data-hzphoto="${esc(it.id)}" hidden></label><span class="grow"></span><button type="button" class="btn sm warn" data-act="hzdel" data-t="${t.k}" data-id="${esc(it.id)}">Remove</button>` : ''}</div></div>`;
 }
+const HZ_SUS = new Set(); // suspect-material lists opened with the + sign (closed to start with)
+document.addEventListener('toggle', e => { const k = e.target.dataset && e.target.dataset.sus; if (k) e.target.open ? HZ_SUS.add(k) : HZ_SUS.delete(k); }, true);
 function hzTableCard(n, ed, t, room) {
   const items = hzItems(n.data, t.k).filter(it => it.room === room);
   return `<div class="card"><div class="row" style="justify-content:space-between"><h3 style="margin:0">${esc(t.g || t.t)}</h3>${t.code ? `<span class="muted small">Sample IDs ${esc(t.code)}${esc(String(n.data.date || today()).slice(2, 4))}-01, -02…</span>` : ''}</div>
-   ${t.notes || t.hint ? `<p class="small muted" style="margin:4px 0 8px">${(t.notes || t.hint).map(([a, b]) => `<b>${esc(a)}:</b> ${esc(b)}`).join('<br>')}</p>` : ''}
+   ${t.notes && t.sub === 'asbestos' ? `<details class="hzsus" data-sus="${t.k}" ${HZ_SUS.has(t.k) ? 'open' : ''}><summary>Suspect materials</summary><p class="small muted" style="margin:2px 0 8px">${t.notes.map(([a, b]) => `<b>${esc(a)}:</b> ${esc(b)}`).join('<br>')}</p></details>` : t.notes || t.hint ? `<p class="small muted" style="margin:4px 0 8px">${(t.notes || t.hint).map(([a, b]) => `<b>${esc(a)}:</b> ${esc(b)}`).join('<br>')}</p>` : ''}
    ${items.map((it, i) => hzEntry(n, ed, t, it, i)).join('') || '<p class="muted small" style="margin:6px 0">None recorded in this room.</p>'}
    ${ed && room ? `<button type="button" class="btn sm pri" data-act="hzadd" data-t="${t.k}">+ ${t.code ? 'Add sample' : 'Add'}${t.k === 'merc' ? ' item' : ''}</button>` : ''}</div>`;
 }
 function hzSubPage(n, ed, [k, l, h]) {
   const d = n.data, room = hzRoom(d), ri = room ? (d.roomInfo[room] = d.roomInfo[room] || {}) : {};
   let body = '';
-  if (!room) body = `<div class="card"><p>Add the first room to start recording. Every entry is saved against the room picked above, and the PDF has one data sheet per room.</p></div>`;
+  if (k === 'genobs') body = `<div class="card"><textarea data-f="genObs" rows="14" style="margin:0" aria-label="General observations" placeholder="Type any extra notes for this survey">${esc(d.genObs || '')}</textarea></div>`;
+  else if (!room) body = `<div class="card"><p>Add the first room to start recording. Every entry is saved against the room picked above, and the PDF has one data sheet per room.</p></div>`;
   else {
     if (k === 'pcb') body += `<div class="card"><label class="f" style="max-width:260px;margin:0">Total number of light fixtures in this room<input type="text" inputmode="numeric" data-hzri="fixtures" value="${esc(ri.fixtures || '')}"></label></div>`;
     body += HZ_T.filter(t => t.sub === k).map(t => hzTableCard(n, ed, t, room)).join('');
@@ -1759,8 +1800,8 @@ function hzSubPage(n, ed, [k, l, h]) {
       <label class="f" style="margin-top:8px">Notes<input type="text" data-hzri="dsNote" value="${esc(ri.dsNote || '')}" placeholder="Where seen, quantities…"></label></div>`;
   }
   body += hzNoneCard(n, ed, k);
-  return `<div class="hztabs" role="tablist">${HZ_SUBS.map(([sk, sl]) => { const c = hzSubCount(d, sk, room); return `<button type="button" class="${sk === k ? 'on' : ''}" data-hzgo="${sk}">${esc(sl.replace(' – Bulk', ''))}${c ? ` <span class="n">${c}</span>` : ''}</button>`; }).join('')}</div>
-   <h2 style="margin:6px 0 2px">${esc(l)}</h2><p class="muted small" style="margin:0 0 8px">${esc(h)}</p>${k === 'asbestos' || k === 'paint' ? hzCocCard(n, k) : ''}${hzRoomBar(n, ed)}${body}
+  return `<div class="hztabs" role="tablist">${HZ_SUBS.map(([sk, sl]) => { const c = sk === 'genobs' ? (hzT(d.genObs) ? '✓' : '') : hzSubCount(d, sk, room); return `<button type="button" class="${sk === k ? 'on' : ''}" data-hzgo="${sk}">${esc(sl.replace(' – Bulk', ''))}${c ? ` <span class="n">${c}</span>` : ''}</button>`; }).join('')}</div>
+   <h2 style="margin:6px 0 2px">${esc(l)}</h2><p class="muted small" style="margin:0 0 8px">${esc(h)}</p>${k === 'asbestos' || k === 'paint' ? hzCocCard(n, k) : ''}${k === 'genobs' ? '' : hzRoomBar(n, ed)}${body}
    <div class="row" style="justify-content:space-between"><button type="button" class="btn" data-hzgo="hub">← All substances</button>${(() => { const i = HZ_SUBS.findIndex(s => s[0] === k), nx = HZ_SUBS[i + 1]; return nx ? `<button type="button" class="btn pri" data-hzgo="${nx[0]}">Next: ${esc(nx[1])} →</button>` : `<button type="button" class="btn pri" data-hzgo="send">Review &amp; send →</button>`; })()}</div>`;
 }
 function hzSend(n, ed) {
@@ -1811,7 +1852,7 @@ async function hzPdf(n) {
       columnStyles: {0: {fontStyle: 'bold', cellWidth: 96}, 2: {fontStyle: 'bold', cellWidth: 70}, 4: {fontStyle: 'bold', cellWidth: 34}},
       body: [['Building Name:', tx(d.buildingName), 'Project #:', tx(d.projectNo), 'Date:', fmtD(d.date)], ['Room #/Description:', tx(roomLabel), 'Surveyor(s):', {content: tx(d.surveyors), colSpan: 3}], ['Site Contact (Name and Position):', {content: tx(d.siteContact), colSpan: 5}]]});
     let y = doc.lastAutoTable.finalY + 12; doc.setFont('helvetica', 'bold'); doc.setFontSize(8.6); doc.setTextColor(...navy); doc.text('Type of Assessment:', M, y); doc.setFont('helvetica', 'normal');
-    HZ_ASSESS.forEach(([k, l], i) => { const x = M + 96 + i * 118; box((d.assess || []).includes(k), x, y); doc.text(l, x + 12, y); });
+    { let x = M + 96; HZ_ASSESS.forEach(([k, l]) => { box((d.assess || []).includes(k), x, y); doc.text(l, x + 12, y); x += doc.getTextWidth(l) + 32; }); }
     return y + 14;
   };
   rooms.forEach((r, ri) => {
@@ -1819,9 +1860,9 @@ async function hzPdf(n) {
     let y = sheetHead(r.name);
     const info = d.roomInfo[r.id] || {};
     HZ_T.forEach(t => {
-      const rows = hzItems(d, t.k).filter(it => it.room === r.id).map(it => t.cols.map(([k]) => String(it[k] || '')));
+      const its = hzItems(d, t.k).filter(it => it.room === r.id), cols = hzCols(d, t, its), rows = its.map(it => cols.map(([k]) => String(it[k] || '')));
       if (!rows.length && !(t.k === 'pcb_ballast' && info.fixtures)) return;
-      y = table(t.k === 'pcb_ballast' ? `${t.t}  ·  Total number of light fixtures: ${info.fixtures || '—'}` : t.t, t.cols, rows, y, {notes: t.notes});
+      y = table(t.k === 'pcb_ballast' ? `${t.t}  ·  Total number of light fixtures: ${info.fixtures || '—'}` : t.t, cols, rows, y, {notes: t.notes});
     });
     const ds = HZ_DS.filter(([k]) => (info.ds || {})[k]);
     if (ds.length || info.dsNote) y = table('Other Designated Substances (Visual Check)', [['s', 'Substance observed', 2], ['n', 'Notes', 4]], ds.map(([, l], i) => [l, i ? '' : (info.dsNote || '')]).concat(ds.length ? [] : [['—', info.dsNote]]), y);
@@ -1849,6 +1890,7 @@ async function hzPdf(n) {
   if (rpRows.length) table('Report details', [['k', 'Item', 1], ['v', 'Details', 3.4]], rpRows, doc.lastAutoTable.finalY + 14);
   const chk = HZ_RS.map(([k, l]) => [l, hzSecState(d, k)]).filter(([, s]) => s.st || s.note);
   if (chk.length) table('Whole-building checks', [['k', 'Checked for', 1.4], ['r', 'Result', 0.8], ['n', 'Notes', 2.4]], chk.map(([l, s]) => [l, s.result === 'found' ? 'Found' : s.result === 'none' ? 'None found' : '', s.note]), doc.lastAutoTable.finalY + 14);
+  if (hzT(d.genObs)) table('General Observations', [['t', 'Notes', 1]], [[hzT(d.genObs)]], doc.lastAutoTable.finalY + 14);
   // photo log
   const photos = d.photos || [];
   if (photos.length) {
@@ -1919,9 +1961,10 @@ async function hzClick(act, a, i) {
     case 'hzroomren': { const r = d.rooms.find(x => x.id === hzRoom(d)); if (!r) return true; const name = await promptText('Rename room', 'Room #/Description', r.name); if (name) { r.name = name; touch(); render(); } return true; }
     case 'hzadd': { const t = HZ_TK[a.dataset.t], room = hzRoom(d); if (!t || !room) return true; const it = {id: uid(), room}; if (t.code) it.sid = hzNextSid(d, t.code); if (t.k === 'merc') it.type = 'Thermostats';
       d.items[t.k] = d.items[t.k] || []; d.items[t.k].push(it); touch(); render(); setTimeout(() => { const f = $(`[data-id="${it.id}"]:not(.sid)`); if (f) { f.focus(); f.scrollIntoView({block: 'center'}); } }, 50); return true; }
-    case 'hzdel': { const t = a.dataset.t, id = a.dataset.id; if (!await ask('Remove entry?', 'Remove this entry and its photos?', 'Remove', 1)) return true; d.items[t] = hzItems(d, t).filter(x => x.id !== id);
-      for (let k = d.photos.length - 1; k >= 0; k--) if (d.photos[k].ref === id) await removeObsPhoto(k); touch(); const y = scrollY; render(); scrollTo(0, y); return true; }
-    case 'hzphdel': { const k = d.photos.findIndex(p => p.id === a.dataset.id); if (k >= 0 && await ask('Remove photo?', 'Remove this photo?', 'Remove', 1)) { await removeObsPhoto(k); const y = scrollY; render(); scrollTo(0, y); } return true; }
+    case 'hzdel': { const t = a.dataset.t, id = a.dataset.id; if (!await ask('Remove entry?', 'Remove this entry and its photos?', 'Remove', 1)) return true; const D = P.data; D.items[t] = hzItems(D, t).filter(x => x.id !== id);
+      for (const f of ((D.plan || {}).floors || [])) if (f.marks) f.marks = f.marks.filter(m => m.ref !== id);
+      touch(); { const y = scrollY; render(); scrollTo(0, y); } for (let k; (k = D.photos.findIndex(p => p.ref === id)) >= 0;) await removeObsPhoto(k); return true; }
+    case 'hzphdel': { if (await ask('Remove photo?', 'Remove this photo?', 'Remove', 1)) { const k = P.data.photos.findIndex(p => p.id === a.dataset.id); if (k >= 0) await removeObsPhoto(k); const y = scrollY; render(); scrollTo(0, y); } return true; }
     case 'hztankadd': d.building.tanks = d.building.tanks || []; d.building.tanks.push({}); touch(); render(); return true;
     case 'hztankdel': d.building.tanks.splice(i, 1); touch(); render(); return true;
     case 'hzpdf': hzPdfAction(P); return true;
@@ -3902,6 +3945,9 @@ document.addEventListener('click', async e => {
   if (P && (isObs(P) || isGn(P)) && await phlClick(act, a)) return;
   switch (act) {
     case 'menu': openMenu(); break;
+    case 'soon': toast(`${a.dataset.t} is coming later.`); break;
+    case 'tabgo': tabGo(a.dataset.k); break;
+    case 'tabx': tabClose(a.dataset.k); break;
     case 'install': closeModal(); installApp(); break;
     case 'temppw': tempPassword(staffById(a.dataset.id)); break;
     case 'signout': closeModal(); await B().signOut(); S.me = null; P = null; render(); break;
