@@ -140,6 +140,9 @@ input:disabled,textarea:disabled,select:disabled{opacity:.85;background:transpar
 .hztabs .n{display:inline-block;min-width:18px;padding:0 5px;border-radius:99px;background:var(--light);color:var(--ink);font-size:12px;text-align:center}
 .hzroombar{display:flex;gap:6px;align-items:flex-end;flex-wrap:nowrap;position:sticky;top:64px;z-index:5;padding:8px 10px}.hzroombar select{min-height:40px}
 .hzent{border:1px solid var(--line);border-left:4px solid var(--blue);border-radius:10px;padding:8px 10px;margin:8px 0}
+.hzphr{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line)}.hzphr img{width:96px;height:72px;object-fit:cover;border-radius:6px;background:var(--field);flex:none}.hzphr select,.hzphr input{width:100%;min-height:38px;margin-bottom:4px}
+.hzrs{padding:8px 0;border-top:1px solid var(--line)}.hzrs>input{margin-top:6px;min-height:38px}.linkb{background:none;border:0;padding:4px 0;color:inherit;font:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--blue)}.chip.hzfound{background:#ffe9d6;color:#8a3b00}
+.hzopt{display:flex;gap:10px;align-items:flex-start;padding:10px;border:1px solid var(--line);border-radius:10px;margin:8px 0;cursor:pointer}.hzopt input{margin-top:4px;flex:none}
 .hzfields{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:6px 10px}
 .hzf{margin:0;font-size:13px}.hzf.wide{grid-column:span 2}.hzf input,.hzf select{min-height:38px}
 .hzf input.sid{font-weight:700}
@@ -273,7 +276,7 @@ details>summary{cursor:pointer;font-weight:600;min-height:36px;display:flex;alig
 <script>
 {
 'use strict';
-const VERSION = '0.7.0';
+const VERSION = '0.8.0';
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1586,14 +1589,19 @@ const HZ_T = [
   {k: 'acm_other', sub: 'asbestos', t: 'ACM - Other/Exterior', code: 'A', cols: HZ_ACM, notes: [['Other suspect', 'Mastic, Firestop, Caulking, Gasket, Galbestos, Roofing, Siding, Vermiculite, Fire Door, Tar Paper, Light Fixture Heat Shield']]},
   {k: 'acm_dust', sub: 'asbestos', t: 'ACM - Settled Dust/Wipe Sample', code: 'A', cols: [['sid', 'Sample ID', 1.1, 'sid'], ['area', 'Sample Area (cm²)', 1], ['qty', 'Quantity', 0.8], ['unit', 'Units', 0.7], ['desc', 'Description/Comments', 3]]},
   {k: 'lead_paint', sub: 'paint', t: 'Lead Paint', code: 'P', cols: [['sid', 'Sample ID', 1.1, 'sid'], ['loc', 'Location', 2], ['sub', 'Substrate', 1.4], ['qty', 'Quantity', 0.9], ['colour', 'Colour', 1.1]]},
-  {k: 'lead_swab', sub: 'lead', g: 'Lead swabs', t: 'Lead Swab', code: 'LS', cols: [['sid', 'Sample ID', 1.1, 'sid'], ['loc', 'Location & Description', 3.4], ['res', 'Result', 1, 'sel', ['', 'Presence', 'Absence']]]},
+  {k: 'lead_swab', sub: 'lead', g: 'Lead swabs', t: 'Lead Swab', code: 'LS', cols: [['sid', 'Sample ID', 1.1, 'sid'], ['loc', 'Location & Description', 3], ['colour', 'Solder Colour', 1], ['res', 'Result', 1, 'sel', ['', 'Presence', 'Absence']]]},
   {k: 'lead_equip', sub: 'lead', g: 'Lead equipment / items', t: 'Lead Equipment', cols: [['item', 'Item', 1.6], ['desc', 'Description', 3], ['count', 'Count', 0.7]]},
-  {k: 'merc', sub: 'mercury', t: 'Mercury', cols: [['type', 'Type', 1.4, 'sel', ['Thermostats', 'Fluorescent Bulbs', 'Bulk Mercury']], ['desc', 'Description', 3], ['count', 'Count', 0.7]]},
-  {k: 'pcb_ballast', sub: 'pcb', g: 'PCB light ballasts', t: 'PCB Light Ballasts', cols: [['fixture', 'Fixture Type', 1.6], ['bulbs', 'Bulbs', 0.8], ['serial', 'Serial No', 1.3], ['label', 'Label', 1.1], ['loc', 'Location', 1.4]]},
+  {k: 'merc', sub: 'mercury', t: 'Mercury', cols: [['type', 'Type', 1.4, 'sel', ['Thermostats', 'Fluorescent Bulbs', 'Compact Fluorescent Bulbs', 'Switches', 'Bulk Mercury', 'Other']], ['desc', 'Description', 2.4], ['count', 'Count', 0.7], ['fix', 'Light Fixtures', 0.8], ['hg', 'Contains Mercury?', 1, 'sel', ['', 'Yes', 'No', 'Presumed']]]},
+  {k: 'pcb_ballast', sub: 'pcb', g: 'PCB light ballasts', t: 'PCB Light Ballasts', cols: [['fixture', 'Fixture Type', 1.6], ['bulbs', 'Bulbs', 0.7], ['model', 'Model No', 1.2], ['serial', 'Serial No', 1.2], ['label', 'Label', 1.1], ['loc', 'Location', 1.3], ['pcb', 'PCBs Present?', 1, 'sel', ['', 'No', 'Yes', 'Suspected']]], hint: [['PCBs present', 'No = label shows no PCBs or the ballast is newer. Yes = label or code confirms PCBs. Suspected = no legible label']]},
   {k: 'pcb_bulk', sub: 'pcb', g: 'PCB bulk samples (when collected)', t: 'PCB Bulk Samples', code: 'PCB', cols: [['sid', 'Sample ID', 1.1, 'sid'], ['loc', 'Location', 2], ['desc', 'Description', 3]]},
-  {k: 'ods', sub: 'ods', t: 'Ozone Depleting Substances', cols: [['equip', 'Equipment Type', 1.8], ['serial', 'Serial No', 1.3], ['label', 'Label', 1.2], ['loc', 'Location', 1.6]]},
+  {k: 'ods', sub: 'ods', t: 'Ozone Depleting Substances', cols: [['equip', 'Equipment Type', 1.7], ['qty', 'Quantity', 0.7], ['refrig', 'Refrigerant', 1], ['serial', 'Serial No', 1.2], ['label', 'Label', 1.1], ['loc', 'Location', 1.4], ['ods', 'ODS?', 0.9, 'sel', ['', 'Yes', 'No', 'Presumed']]], hint: [['Refrigerant', 'From the label, e.g. R-12 or R-22 (both ODS). R-134a and R-410A are not ODS. Leave blank and choose Presumed if there is no label']]},
   {k: 'soot', sub: 'other', g: 'Ash & soot (samples when collected)', t: 'Soot & Ash Samples for Metals and PAH', code: 'SA', cols: [['sid', 'Sample ID', 1.1, 'sid'], ['loc', 'Location', 2], ['desc', 'Description/Quantity', 3]]},
   {k: 'mould', sub: 'other', g: 'Biological (mould)', t: 'Mould', code: 'M', cols: [['sid', 'Sample ID', 1.1, 'sid'], ['loc', 'Location', 1.8], ['qty', 'Quantity (m²)', 0.9], ['desc', 'Description', 2.6]]},
+  {k: 'rad', sub: 'other', g: 'Smoke detectors and other radioactive items', t: 'Smoke Detectors / Radioactive Items', cols: [['type', 'Type', 1.5, 'sel', ['Smoke detector', 'Fire detector', 'Exit sign (tritium)', 'Other']], ['desc', 'Description', 3], ['count', 'Count', 0.7]]},
+  {k: 'uffi', sub: 'other', g: 'Urea formaldehyde foam insulation (UFFI)', t: 'Suspected UFFI', cols: [['loc', 'Location', 2], ['desc', 'Description', 3]]},
+  {k: 'silica', sub: 'other', g: 'Silica (concrete, brick, block, mortar)', t: 'Silica-Containing Materials', cols: [['mat', 'Material', 1.8], ['loc', 'Location', 2], ['qty', 'Approx. Quantity', 1.2]]},
+  {k: 'bio', sub: 'other', g: 'Rodent / avian', t: 'Rodent / Avian Evidence', cols: [['type', 'Type', 1, 'sel', ['Rodent', 'Avian']], ['area', 'Approx. Area', 1.2]]},
+  {k: 'wood', sub: 'other', g: 'Preserved / pressure-treated wood', t: 'Preserved Wood', cols: [['loc', 'Location', 2], ['desc', 'Description', 3]]},
   {k: 'chem', sub: 'other', g: 'Chemicals', t: 'Chemicals', cols: [['product', 'Chemical / Product', 1.8], ['container', 'Container & Size', 1.4], ['qty', 'Quantity', 0.8], ['loc', 'Location', 1.4], ['notes', 'Condition / Notes', 1.8]]}
 ];
 const HZ_TK = Object.fromEntries(HZ_T.map(t => [t.k, t]));
@@ -1602,7 +1610,7 @@ const HZ_SUBS = [
   ['asbestos', 'Asbestos', 'Samples always collected', '#00ADEF'], ['paint', 'Paint', 'Lead paint – samples always collected', '#C2D64A'],
   ['lead', 'Lead – Bulk', 'Lead swabs and lead equipment', '#58595B'], ['mercury', 'Mercury – Bulk', 'Thermostats · Fluorescent bulbs · Bulk mercury', '#9aa4a8'],
   ['pcb', 'PCBs', 'Light ballasts · bulk samples when collected', '#FFDF00'], ['ods', 'Ozone Depleting Substances', 'Equipment enumeration', '#7fd3f3'],
-  ['other', 'Other', 'Ash & soot · Biological · Chemicals · Other designated substances', '#0F2A36']];
+  ['other', 'Other', 'Smoke detectors · Mould · Rodents · Silica · UFFI · Wood · Chemicals · Ash & soot', '#0F2A36']];
 const HZ_ASSESS = [['destructive', 'Destructive'], ['semi', 'Semi-destructive'], ['non', 'Non-Destructive'], ['visual', 'Visual Only']];
 const HZ_STRUCT = ['Concrete', 'Metal', 'Brick', 'Wood'], HZ_HEAT = ['Individual Propane', 'Electrical Heaters', 'Forced Air', 'Radiant', 'Heat Pump'], HZ_FUEL = ['Coal', 'Furnace Oil', 'Propane', 'Wood', 'Natural Gas'];
 const hzItems = (d, k) => (d.items && d.items[k]) || [];
@@ -1634,6 +1642,7 @@ function newHaz(from) {
   const id = uid(), now = new Date().toISOString(), f = from ? clone(from.data) : {};
   const data = {buildingName: f.buildingName || '', projectNo: f.projectNo || '', date: today(), surveyors: staffLabel(S.me), siteContact: f.siteContact || '', assess: [],
     rooms: from ? (f.rooms || []).map(r => ({id: uid(), name: r.name})) : [], roomInfo: {}, items: {}, building: from ? clone(f.building || {}) : {tanks: []}, photos: []};
+  if (f.report) { data.report = {sec: {}}; ['building', 'pid', 'siteHa', 'bldgM2', 'owner', 'purpose'].forEach(k => { if (f.report[k]) data.report[k] = f.report[k]; }); }
   const n = {id, section: 'hazmat', kind: 'dss_survey', owner: S.me.id, pm: from ? from.pm : null, status: 'draft', title: data.buildingName, project_no: data.projectNo, data, created_at: now, updated_at: now, _dirty: true, _local: true};
   S.notes[id] = n; saveNotes(); LS.set('hz:' + id, 'info'); go('plan', id);
 }
@@ -1658,7 +1667,7 @@ function viewHaz(app) {
     <h1>${esc(d.buildingName || 'New survey')}</h1><div class="row small muted"><span class="chip ${c}">${t}</span>${d.projectNo ? esc(d.projectNo) + ' · ' : ''}${d.date ? esc(fmtD(d.date)) + ' · ' : ''}${esc((staffById(n.owner) || {}).full_name || '')}${n.submitted_at ? ' · submitted ' + fmtDT(n.submitted_at) : ''}${n.reviewed_at ? ' · reviewed ' + fmtDT(n.reviewed_at) : ''}</div></div>
     <div class="row">${hzActions(n)}</div></div>
   ${!ed && n.status !== 'draft' ? `<div class="band small">This survey has been submitted and is read-only.${n.owner === S.me.id && n.status === 'submitted' ? ' Use “Reopen to edit” to change it and send it again.' : ''}</div>` : ''}
-  <form id="pform" onsubmit="return false">${page === 'hub' ? hzHub(n, ed) : page === 'info' ? hzInfo(n, ed) : page === 'building' ? hzBuilding(n, ed) : page === 'plan' ? hzPlanPage(n, ed) : page === 'send' ? hzSend(n, ed) : sub ? hzSubPage(n, ed, sub) : hzHub(n, ed)}</form>`;
+  <form id="pform" onsubmit="return false">${page === 'hub' ? hzHub(n, ed) : page === 'info' ? hzInfo(n, ed) : page === 'building' ? hzBuilding(n, ed) : page === 'plan' ? hzPlanPage(n, ed) : page === 'report' ? hzReportPage(n, ed) : page === 'send' ? hzSend(n, ed) : sub ? hzSubPage(n, ed, sub) : hzHub(n, ed)}</form>`;
   if (!ed) $$('#pform input,#pform select,#pform textarea').forEach(i => { if (!i.matches('[data-keep]')) i.disabled = true; });
   $$('#pform textarea').forEach(autoGrow);
   if ($('img[data-thumb]')) fillThumbs();
@@ -1673,16 +1682,17 @@ function hzActions(n) {
   if ((n.owner === S.me.id && n.status === 'draft') || isAdmin()) out.push('<button class="btn warn" data-act="delplan">Delete</button>');
   return out.join('');
 }
-const HZ_ICON = {plan: '<svg viewBox="0 0 48 48" width="44" height="44" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"><rect x="5" y="7" width="38" height="34"/><path d="M5 24h16M27 24h16M24 7v10M24 24v17"/><path d="M21 24a6 6 0 0 1 6-6" stroke-width="2"/><circle cx="34" cy="33" r="3" fill="currentColor" stroke="none"/></svg>', building: '<svg viewBox="0 0 48 48" width="44" height="44" aria-hidden="true"><path d="M8 42V14l16-8 16 8v28" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M4 42h40" stroke="currentColor" stroke-width="3"/><rect x="14" y="18" width="6" height="6" fill="currentColor"/><rect x="28" y="18" width="6" height="6" fill="currentColor"/><rect x="14" y="29" width="6" height="6" fill="currentColor"/><rect x="28" y="29" width="6" height="13" fill="currentColor"/></svg>'};
+const HZ_ICON = {report: '<svg viewBox="0 0 48 48" width="44" height="44" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M10 5h20l9 9v29H10z"/><path d="M30 5v9h9"/><path d="M17 24l3 3 5-6M17 35l3 3 5-6M30 25h3M30 36h3" stroke-width="2.5"/></svg>', plan: '<svg viewBox="0 0 48 48" width="44" height="44" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"><rect x="5" y="7" width="38" height="34"/><path d="M5 24h16M27 24h16M24 7v10M24 24v17"/><path d="M21 24a6 6 0 0 1 6-6" stroke-width="2"/><circle cx="34" cy="33" r="3" fill="currentColor" stroke="none"/></svg>', building: '<svg viewBox="0 0 48 48" width="44" height="44" aria-hidden="true"><path d="M8 42V14l16-8 16 8v28" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M4 42h40" stroke="currentColor" stroke-width="3"/><rect x="14" y="18" width="6" height="6" fill="currentColor"/><rect x="28" y="18" width="6" height="6" fill="currentColor"/><rect x="14" y="29" width="6" height="6" fill="currentColor"/><rect x="28" y="29" width="6" height="13" fill="currentColor"/></svg>'};
 function hzHub(n, ed) {
   const d = n.data, pr = ed ? hzProblems(n) : [];
   return `<div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Project</h2><button type="button" class="btn sm" data-hzgo="info">${ed ? 'Edit' : 'View'} project info</button></div>
    <p class="small" style="margin:6px 0 0"><b>${esc(d.buildingName || '—')}</b> · ${esc(d.projectNo || 'no project #')} · ${esc(fmtD(d.date))} · Surveyor(s): ${esc(d.surveyors || '—')}${staffById(n.pm) ? ' · PM ' + esc(staffById(n.pm).full_name) : ''}</p>
    <p class="small muted" style="margin:4px 0 0">${(d.rooms || []).length} room${(d.rooms || []).length === 1 ? '' : 's'} · ${hzSamples(d)} samples · ${(d.photos || []).length} photos</p>
-   <div class="row" style="gap:6px;margin-top:8px"><button type="button" class="btn sm" data-act="hzhazdata" ${hzSamples(d) ? '' : 'disabled'}>⇪ Export for HazData</button></div></div>
+   <div class="row" style="gap:6px;margin-top:8px"><button type="button" class="btn sm" data-act="hzhazdata" data-keep ${hzAnyReport(d) ? '' : 'disabled'}>⇪ Export for HazData</button></div></div>
   <div class="hzgrid">
    <button type="button" class="hzsq bld" data-hzgo="building">${HZ_ICON.building}<b>Building information</b><span class="muted small">Construction, structure, heating, tanks</span></button>
    <button type="button" class="hzsq bld" data-hzgo="plan">${HZ_ICON.plan}<b>Floor plan</b><span class="muted small">${(() => { const fl = ((d.plan || {}).floors || []).filter(f => f.rooms.length || f.bg); return fl.length ? fl.map(f => `${esc(f.name)}: ${f.rooms.length ? `${f.rooms.length} room${f.rooms.length > 1 ? 's' : ''}` : ''}${f.bg ? (f.rooms.length ? ' + ' : '') + 'imported plan' : ''}`).join(' · ') : 'Sketch rooms, doors, windows and sample locations'; })()}</span></button>
+   <button type="button" class="hzsq bld" data-hzgo="report">${HZ_ICON.report}<b>Report details</b><span class="muted small">${(() => { const k = HZ_RS.filter(([k]) => hzSecState(d, k).result).length; return k ? `${k} of ${HZ_RS.length} sections marked` : 'Building description, found / none found, photos'; })()}</span></button>
    ${HZ_SUBS.map(([k, l, h, col]) => { const cnt = hzSubCount(d, k); return `<button type="button" class="hzsq" data-hzgo="${k}" style="--acc:${col}"><span class="hzbar"></span><b>${esc(l)}</b><span class="muted small">${esc(h)}</span>${cnt ? `<span class="chip submitted">${cnt}</span>` : ''}</button>`; }).join('')}
   </div>
   ${(d.rooms || []).length ? `<div class="card"><h2 style="margin-top:0">Rooms</h2><div class="tablewrap"><table class="ed"><thead><tr><th>Room #/Description</th>${HZ_SUBS.map(s => `<th>${esc(s[1].split(' ')[0])}</th>`).join('')}<th>Photos</th></tr></thead><tbody>
@@ -1713,10 +1723,11 @@ function hzBuilding(n, ed) {
    <div class="grid2">${f('boilerSerial', 'Boiler serial #')}${f('boilerModel', 'Boiler model #')}</div>
    <div class="f">Fuel type${checks('fuel', HZ_FUEL)}</div></div>
   <div class="card"><h2 style="margin-top:0">Hydrocarbon storage</h2>
-   <div class="tablewrap"><table class="ed"><thead><tr>${ed ? '<th></th>' : ''}${['Tank capacity', 'Type (AST/UST)', 'Material', 'Contents', 'Condition (G/F/P)', 'Staining', '2nd containment'].map(h => `<th style="min-width:110px">${h}</th>`).join('')}</tr></thead><tbody>
-   ${tanks.map((tk, i) => `<tr>${ed ? `<td><button type="button" class="btn sm warn" data-act="hztankdel" data-i="${i}" aria-label="Remove tank">✕</button></td>` : ''}${[['cap'], ['type', ['', 'AST', 'UST']], ['material'], ['contents'], ['cond', ['', 'G', 'F', 'P']], ['staining', ['', 'Yes', 'No']], ['contain', ['', 'Yes', 'No']]].map(([k, opts]) => `<td>${opts ? `<select data-hztank="${i}" data-k="${k}">${opts.map(o => `<option ${tk[k] === o ? 'selected' : ''}>${o}</option>`).join('')}</select>` : `<input type="text" data-hztank="${i}" data-k="${k}" value="${esc(tk[k] || '')}">`}</td>`).join('')}</tr>`).join('')}
-   ${tanks.length ? '' : '<tr><td colspan="8" class="muted small">No tanks recorded.</td></tr>'}</tbody></table></div>
+   <div class="tablewrap"><table class="ed"><thead><tr>${ed ? '<th></th>' : ''}${['Tank capacity', 'Type (AST/UST)', 'Material', 'Contents', 'Location', 'Condition (G/F/P)', 'Staining', '2nd containment'].map(h => `<th style="min-width:110px">${h}</th>`).join('')}</tr></thead><tbody>
+   ${tanks.map((tk, i) => `<tr>${ed ? `<td><button type="button" class="btn sm warn" data-act="hztankdel" data-i="${i}" aria-label="Remove tank">✕</button></td>` : ''}${[['cap'], ['type', ['', 'AST', 'UST']], ['material'], ['contents'], ['loc'], ['cond', ['', 'G', 'F', 'P']], ['staining', ['', 'Yes', 'No']], ['contain', ['', 'Yes', 'No']]].map(([k, opts]) => `<td>${opts ? `<select data-hztank="${i}" data-k="${k}">${opts.map(o => `<option ${tk[k] === o ? 'selected' : ''}>${o}</option>`).join('')}</select>` : `<input type="text" data-hztank="${i}" data-k="${k}" value="${esc(tk[k] || '')}">`}</td>`).join('')}</tr>`).join('')}
+   ${tanks.length ? '' : '<tr><td colspan="9" class="muted small">No tanks recorded.</td></tr>'}</tbody></table></div>
    ${ed ? '<button type="button" class="btn sm" data-act="hztankadd">+ Add tank</button>' : ''}</div>
+  ${hzNoneCard(n, ed, 'building')}
   <div class="row" style="justify-content:flex-end"><button type="button" class="btn pri" data-hzgo="hub">Done →</button></div>`;
 }
 function hzRoomBar(n, ed) {
@@ -1733,7 +1744,7 @@ function hzEntry(n, ed, t, it, idx) {
 function hzTableCard(n, ed, t, room) {
   const items = hzItems(n.data, t.k).filter(it => it.room === room);
   return `<div class="card"><div class="row" style="justify-content:space-between"><h3 style="margin:0">${esc(t.g || t.t)}</h3>${t.code ? `<span class="muted small">Sample IDs ${esc(t.code)}${esc(String(n.data.date || today()).slice(2, 4))}-01, -02…</span>` : ''}</div>
-   ${t.notes ? `<p class="small muted" style="margin:4px 0 8px">${t.notes.map(([a, b]) => `<b>${esc(a)}:</b> ${esc(b)}`).join('<br>')}</p>` : ''}
+   ${t.notes || t.hint ? `<p class="small muted" style="margin:4px 0 8px">${(t.notes || t.hint).map(([a, b]) => `<b>${esc(a)}:</b> ${esc(b)}`).join('<br>')}</p>` : ''}
    ${items.map((it, i) => hzEntry(n, ed, t, it, i)).join('') || '<p class="muted small" style="margin:6px 0">None recorded in this room.</p>'}
    ${ed && room ? `<button type="button" class="btn sm pri" data-act="hzadd" data-t="${t.k}">+ ${t.code ? 'Add sample' : 'Add'}${t.k === 'merc' ? ' item' : ''}</button>` : ''}</div>`;
 }
@@ -1747,6 +1758,7 @@ function hzSubPage(n, ed, [k, l, h]) {
     if (k === 'other') body += `<div class="card"><h3 style="margin-top:0">Other designated substances (visual check)</h3><div class="hzds">${HZ_DS.map(([dk, dl]) => `<label class="chk"><input type="checkbox" data-hzds="${dk}" ${(ri.ds || {})[dk] ? 'checked' : ''}> ${esc(dl)}</label>`).join('')}</div>
       <label class="f" style="margin-top:8px">Notes<input type="text" data-hzri="dsNote" value="${esc(ri.dsNote || '')}" placeholder="Where seen, quantities…"></label></div>`;
   }
+  body += hzNoneCard(n, ed, k);
   return `<div class="hztabs" role="tablist">${HZ_SUBS.map(([sk, sl]) => { const c = hzSubCount(d, sk, room); return `<button type="button" class="${sk === k ? 'on' : ''}" data-hzgo="${sk}">${esc(sl.replace(' – Bulk', ''))}${c ? ` <span class="n">${c}</span>` : ''}</button>`; }).join('')}</div>
    <h2 style="margin:6px 0 2px">${esc(l)}</h2><p class="muted small" style="margin:0 0 8px">${esc(h)}</p>${k === 'asbestos' || k === 'paint' ? hzCocCard(n, k) : ''}${hzRoomBar(n, ed)}${body}
    <div class="row" style="justify-content:space-between"><button type="button" class="btn" data-hzgo="hub">← All substances</button>${(() => { const i = HZ_SUBS.findIndex(s => s[0] === k), nx = HZ_SUBS[i + 1]; return nx ? `<button type="button" class="btn pri" data-hzgo="${nx[0]}">Next: ${esc(nx[1])} →</button>` : `<button type="button" class="btn pri" data-hzgo="send">Review &amp; send →</button>`; })()}</div>`;
@@ -1757,14 +1769,14 @@ function hzSend(n, ed) {
     ${ed ? (pr.length ? `<ul class="check">${pr.map(([g, m]) => `<li class="no">✕ ${esc(m)} <button type="button" class="btn sm" data-hzgo="${g}">Fix</button></li>`).join('')}</ul>` : '<p style="color:#3c7d16;font-weight:700">✓ Ready to send.</p>') : ''}
     <p class="small">${d.rooms.length} rooms · ${hzSamples(d)} samples · ${d.photos.length} photos</p>
     <div class="row" style="gap:6px"><button type="button" class="btn" data-act="hzpdf" data-keep>${ed ? 'Preview PDF' : 'Download PDF'}</button><button type="button" class="btn" data-act="hzhazdata" data-keep>⇪ Export for HazData</button></div>
-    <p class="small muted" style="margin:6px 0 0">The HazData file opens in HazData as a new project with the asbestos, paint and settled-dust samples and their photos, ready for the lab results.</p></div>
+    <p class="small muted" style="margin:6px 0 0">The HazData file carries the asbestos, paint and settled-dust samples and the observations for the Word report, with their photos.</p></div>
    <div class="card"><h2 style="margin-top:0">Send to</h2><p><b>${pm ? esc(pm.full_name) : 'No project manager chosen'}</b>${pm ? `<br><span class="muted">${esc(pm.email)}</span>` : ''}</p>
     ${list.length ? `<p class="small"><b>Also sent to:</b> ${list.map(esc).join(', ')}</p>` : ''}
     <p class="muted small">The PDF (one data sheet per room, building information and the photo log) is emailed to the PM, with a copy to you${list.length ? ' and the HazMat email list' : ''}. Offline, it waits on this device and sends itself later.</p></div></div>
    ${ed ? `<div class="sticky-actions"><button type="button" class="btn" data-hzgo="hub">← Survey</button><button type="button" class="btn pri" data-act="hzsubmit" ${pr.length ? 'disabled' : ''}>Submit to PM</button></div>` : ''}`;
 }
 async function hzAddPhotos(files, ref, cam) {
-  const d = P.data, it = HZ_T.flatMap(t => hzItems(d, t.k)).find(x => x.id === ref); if (!it) return;
+  const d = P.data, it = /^sec:/.test(ref) ? {room: null} : HZ_T.flatMap(t => hzItems(d, t.k)).find(x => x.id === ref); if (!it) return;
   for (const f of [...files].filter(f => /^image\//.test(f.type) || /\.(jpe?g|png|heic|webp)$/i.test(f.name || ''))) {
     try { const n = P, m = await phlMeta(f), {blob, w, h} = await shrinkToBlob(f), id = uid(); await DB.set(phKey(id), blob); const p = {id, ref, room: it.room, caption: '', date: today(), at: new Date().toISOString(), w, h, ...m}; d.photos.push(p); if (cam && !phlHas(p) && LS.get('phlloc') !== '0') phlLocate(n, p); }
     catch (e) { toast(e.message || String(e)); }
@@ -1831,8 +1843,12 @@ async function hzPdf(n) {
       ['Boiler:', [b.boilerSerial ? 'Serial #: ' + b.boilerSerial : '', b.boilerModel ? 'Model #: ' + b.boilerModel : ''].filter(Boolean).join('\n'), 'Exterior Cladding:', b.exteriorCladding || ''],
       ['Fuel Type:', (b.fuel || []).join(', '), 'HVAC:', b.hvac || ''], ['Mezzanine:', b.mezzanine || '', '', '']].map(r => r.map(tx)),
     didParseCell: c => { if (c.section === 'head') c.cell.styles.fillColor = blue; }});
-  table('Hydrocarbon Storage', [['cap', 'Tank Capacity', 1], ['type', 'Tank Type (AST/UST)', 1], ['material', 'Tank Material', 1], ['contents', 'Contents', 1], ['cond', 'Condition (G/F/P)', 0.9], ['staining', 'Staining', 0.8], ['contain', '2nd Containment', 0.9]],
-    (b.tanks || []).map(tk => ['cap', 'type', 'material', 'contents', 'cond', 'staining', 'contain'].map(k => tk[k] || '')), doc.lastAutoTable.finalY + 14, {none: 'No hydrocarbon storage recorded.'});
+  table('Hydrocarbon Storage', [['cap', 'Tank Capacity', 1], ['type', 'Tank Type (AST/UST)', 1], ['material', 'Tank Material', 1], ['contents', 'Contents', 1], ['loc', 'Location', 1], ['cond', 'Condition (G/F/P)', 0.9], ['staining', 'Staining', 0.8], ['contain', '2nd Containment', 0.9]],
+    (b.tanks || []).map(tk => ['cap', 'type', 'material', 'contents', 'loc', 'cond', 'staining', 'contain'].map(k => tk[k] || '')), doc.lastAutoTable.finalY + 14, {none: 'No hydrocarbon storage recorded.'});
+  const rp = d.report || {}, rpRows = [['building', 'Description of the building'], ['paintCond', 'Paint condition'], ['limitsSite', 'Limitations at this site'], ['pid', 'PID'], ['owner', 'PID registered to'], ['siteHa', 'Site area (hectares)'], ['bldgM2', 'Building area (m²)'], ['purpose', 'Work planned']].filter(([k]) => hzT(rp[k])).map(([k, l]) => [l, hzT(rp[k])]);
+  if (rpRows.length) table('Report details', [['k', 'Item', 1], ['v', 'Details', 3.4]], rpRows, doc.lastAutoTable.finalY + 14);
+  const chk = HZ_RS.map(([k, l]) => [l, hzSecState(d, k)]).filter(([, s]) => s.st || s.note);
+  if (chk.length) table('Whole-building checks', [['k', 'Checked for', 1.4], ['r', 'Result', 0.8], ['n', 'Notes', 2.4]], chk.map(([l, s]) => [l, s.result === 'found' ? 'Found' : s.result === 'none' ? 'None found' : '', s.note]), doc.lastAutoTable.finalY + 14);
   // photo log
   const photos = d.photos || [];
   if (photos.length) {
@@ -1845,7 +1861,7 @@ async function hzPdf(n) {
       if (b2) { const url = await new Promise(res => { const f = new FileReader(); f.onload = () => res(f.result); f.readAsDataURL(b2); }); const k = Math.min(cw / (p.w || 4), ch / (p.h || 3)); const w = (p.w || 4) * k, h = (p.h || 3) * k; doc.addImage(url, 'JPEG', x + (cw - w) / 2, y + (ch - h) / 2, w, h, 'hzp' + p.id, 'FAST'); }
       else { doc.setDrawColor(200); doc.rect(x, y, cw, ch); doc.setFontSize(8); doc.text('Photo not on this device', x + cw / 2, y + ch / 2, {align: 'center'}); }
       doc.setFont('helvetica', 'normal'); doc.setFontSize(7.8); doc.setTextColor(...navy);
-      const cap = `Photo ${i + 1}: ${hzRoomName(d, p.room)} – ${t.t || ''}${it.sid ? ' – ' + it.sid : ''}${(it.desc || it.loc || it.item || it.fixture || it.equip || it.product) ? ' – ' + (it.desc || it.loc || it.item || it.fixture || it.equip || it.product) : ''}`;
+      const cap = /^sec:/.test(p.ref || '') ? `Photo ${i + 1}: ${hzPhCap(d, p)}` : `Photo ${i + 1}: ${hzRoomName(d, p.room)} – ${t.t || ''}${it.sid ? ' – ' + it.sid : ''}${(it.desc || it.loc || it.item || it.fixture || it.equip || it.product) ? ' – ' + (it.desc || it.loc || it.item || it.fixture || it.equip || it.product) : ''}${hzT(p.caption) ? ` – ${hzT(p.caption)}` : ''}`;
       const cl = doc.splitTextToSize(tx(cap), cw).slice(0, 2); doc.text(cl, x, y + ch + 10); if (phlHas(p)) { doc.setFontSize(7); doc.setTextColor(90, 105, 112); doc.text(tx(phlGps(p) + (phlAlt(p) ? `, elev. ${phlAlt(p)}` : '')), x, y + ch + 10 + cl.length * 9); } i++;
     }
   }
@@ -1910,7 +1926,8 @@ async function hzClick(act, a, i) {
     case 'hztankdel': d.building.tanks.splice(i, 1); touch(); render(); return true;
     case 'hzpdf': hzPdfAction(P); return true;
     case 'hzcoc': hzCocExport(P, a.dataset.w, a.dataset.fmt); return true;
-    case 'hzhazdata': hzHazDataExport(P); return true;
+    case 'hzhazdata': hzExportDialog(P); return true;
+    case 'hzbdraft': case 'hzpaintok': case 'hznoneall': hzRepClick(act); return true;
     case 'hzsubmit': submitHaz(); return true;
   }
   return false;
@@ -1962,7 +1979,8 @@ async function hzCocExport(n, which, fmt) {
 }
 
 /* HazData project file (.hazdata.json): opens in HazData as a new project, with the samples and their photos ready for the lab results */
-async function hzHazDataExport(n) {
+async function hzHazDataExport(n, mode = 'full', skip = new Set()) {
+  const full = mode !== 'obs';
   const d = n.data, now = new Date().toISOString(), uidH = () => (crypto.randomUUID ? crypto.randomUUID() : uid());
   const word = (v, m) => m[String(v || '').toUpperCase()] || '';
   const asb = [], pb = [], wipe = [], photos = {}; let nPh = 0, missing = 0;
@@ -1977,29 +1995,219 @@ async function hzHazDataExport(n) {
     return out;
   };
   const roomOf = it => hzRoomName(d, it.room);
-  for (const t of HZ_T.filter(t => t.sub === 'asbestos' && t.k !== 'acm_dust')) for (const it of hzItems(d, t.k).filter(x => (x.sid || '').trim())) {
+  if (full) for (const t of HZ_T.filter(t => t.sub === 'asbestos' && t.k !== 'acm_dust')) for (const it of hzItems(d, t.k).filter(x => (x.sid || '').trim())) {
     const sid = it.sid.trim();
     asb.push({id: uidH(), sid, labSid: sid, loc: roomOf(it), friab: word(it.fri, {Y: 'Friable', N: 'Non-friable'}), access: word(it.acc, {H: 'High', M: 'Moderate', L: 'Low'}), cond: word(it.cond, {G: 'Good', M: 'Moderate', P: 'Poor'}), risk: '',
       layers: [{id: uidH(), name: (it.desc || '').trim() || t.t.replace('ACM - ', ''), labSid: sid, labNo: '', color: '', tests: [], res: [{id: uidH(), test: '', type: '', conc: ''}]}],
       photos: await photosOf(it), note: [it.qty ? `Quantity: ${it.qty}${it.unit ? ' ' + it.unit : ''}` : '', t.t].filter(Boolean).join(' · ')});
   }
-  for (const it of hzItems(d, 'lead_paint').filter(x => (x.sid || '').trim())) {
+  if (full) for (const it of hzItems(d, 'lead_paint').filter(x => (x.sid || '').trim())) {
     const sid = it.sid.trim();
     pb.push({id: uidH(), sid, labSid: sid, loc: [roomOf(it), (it.loc || '').trim(), (it.sub || '').trim()].filter(Boolean).join(' – '), colour: (it.colour || '').trim(), friab: '', access: '', cond: '', risk: '',
       pb: '', pbL: '', pbLm: '', hg: '', hgL: '', hgLm: '', date: d.date || '', photos: await photosOf(it), note: it.qty ? `Quantity: ${it.qty}` : ''});
   }
-  for (const it of hzItems(d, 'acm_dust').filter(x => (x.sid || '').trim())) {
+  if (full) for (const it of hzItems(d, 'acm_dust').filter(x => (x.sid || '').trim())) {
     const sid = it.sid.trim();
     wipe.push({id: uidH(), sid, labSid: sid, loc: [roomOf(it), (it.desc || '').trim()].filter(Boolean).join(' – '), matrix: 'Settled Dust', type: '', conc: '', friab: '', access: '', cond: '', risk: '', photos: await photosOf(it), note: it.area ? `Sample area: ${it.area} cm²` : ''});
   }
-  if (!asb.length && !pb.length && !wipe.length) { toast('There are no asbestos, paint or settled-dust samples with a Sample ID to export.', 6000); return; }
+  if (full && !asb.length && !pb.length && !wipe.length) { toast('There are no asbestos, paint or settled-dust samples with a Sample ID to export.', 6000); return; }
   [asb, pb, wipe].forEach(l => l.sort(hzSort));
+  const rb = await hzReportBlock(d, uidH, skip); Object.assign(photos, rb.photos); missing += rb.missing;
+  if (!full && skip.size && !rb.ids.length) { toast('Nothing new since the last export.', 5000); return; }
   const project = {id: uidH(), app: 'hazdata', ver: 'from Hive-Notes ' + VERSION, name: (d.buildingName || 'HazMat survey').trim(), number: (d.projectNo || '').trim(), client: '', site: (d.buildingName || '').trim(),
     by: (d.surveyors || '').trim(), date: d.date || today(), created: now, updated: now, notes: {asb: null, pb: null, wipe: null}, asb, pb, wipe, reports: [], plans: [], rev: 1,
-    source: {app: 'Hive-Notes', note: n.id, exported: now}};
-  saveFile(new Blob([JSON.stringify({app: 'hazdata', saved: now, project, photos})], {type: 'application/json'}), `${hzFileBase(d)}.hazdata.json`);
-  const other = ['lead_swab', 'pcb_bulk', 'soot', 'mould'].reduce((a, k) => a + hzItems(d, k).filter(x => (x.sid || '').trim()).length, 0);
-  toast(`HazData file saved: ${asb.length} asbestos, ${pb.length} paint${wipe.length ? `, ${wipe.length} wipe` : ''} sample${asb.length + pb.length + wipe.length === 1 ? '' : 's'}, ${nPh} photo${nPh === 1 ? '' : 's'}.${missing ? ` ${missing} photo${missing > 1 ? 's' : ''} weren’t on this device and were left out.` : ''}${other ? ` ${other} other sample${other > 1 ? 's (lead swab, PCB, soot, mould) aren’t' : ' (lead swab, PCB, soot or mould) isn’t'} used by HazData.` : ''}`, 9000);
+    source: {app: 'Hive-Notes', note: n.id, exported: now}, report: rb.report}; // HazData reads project.report when the file is opened as a new project
+  saveFile(new Blob([JSON.stringify({app: 'hazdata', saved: now, project, photos, report: rb.report})], {type: 'application/json'}), `${hzFileBase(d)}${full ? '' : ' - observations'}.hazdata.json`);
+  LS.set('hzx:' + n.id, JSON.stringify({at: now, ids: [...new Set([...skip, ...rb.ids])]}));
+  const pl = (c, w, m) => `${c} ${c === 1 ? w : m || w + 's'}`, lab = ['pcb_bulk', 'soot'].reduce((a, k) => a + hzItems(d, k).filter(x => (x.sid || '').trim()).length, 0);
+  toast(`HazData file saved: ${full ? `${asb.length} asbestos, ${pb.length} paint${wipe.length ? `, ${wipe.length} wipe` : ''} sample${asb.length + pb.length + wipe.length === 1 ? '' : 's'}, ` : ''}${pl(rb.nRows, 'observation')}, ${pl(nPh + rb.nFigs, 'photo')}.${missing ? ` ${pl(missing, 'photo')} weren’t on this device and were left out.` : ''}${full && lab ? ` HazData has no table for ${pl(lab, 'PCB or soot sample')}.` : ''}`, 9000);
+}
+/* ---------- HazMat report details: site observations for HazData's Word report (HazData 1.6.0 "report" block) ----------
+   d.report = { visit, staff, building, paintCond, limitsSite, pid, siteHa, bldgM2, owner, purpose, sec: { key: {st, note} } }
+   Photos: p.rs = report section (undefined = automatic, '' = left out), p.caption = figure caption. */
+const HZ_RS = [ // [key, name, page it is recorded on, survey tables, "none" wording]
+  ['swab', 'Lead swabs / lead items', 'lead', ['lead_swab', 'lead_equip']], ['hg', 'Mercury-containing equipment', 'mercury', ['merc']], ['rad', 'Smoke detectors / radioactive', 'other', ['rad']],
+  ['pcb', 'PCB ballasts / equipment', 'pcb', ['pcb_ballast', 'pcb_bulk']], ['mould', 'Mould', 'other', ['mould']], ['ods', 'Refrigeration / AC (ODS)', 'ods', ['ods']], ['uffi', 'UFFI', 'other', ['uffi']],
+  ['silica', 'Silica', 'other', ['silica']], ['bio', 'Rodent / avian', 'other', ['bio']], ['chem', 'Household chemicals', 'other', ['chem']], ['phc', 'Petroleum tanks', 'building', []], ['wood', 'Preserved wood', 'other', ['wood']]];
+const HZ_RSK = Object.fromEntries(HZ_RS.map(s => [s[0], s]));
+const HZ_FIGSEC = [['', 'Not in the report'], ['intro', 'Site overview'], ['asb', 'Asbestos'], ['pb', 'Lead paint'], ...HZ_RS.map(s => [s[0], s[1]])];
+const hzRep = d => { const r = d.report = d.report || {}; r.sec = r.sec || {}; return r; };
+const hzT = v => String(v == null ? '' : v).trim();
+const hzLow = s => /^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s; // "Under sink" → "under sink", keeps "AC unit"
+// "101 – Main office" reads better in a sentence as "Main office (101)"
+const hzRoomText = name => { const m = /^([A-Z]{0,3}[-.]?\d+[A-Z]?)\s*[–—:-]\s*(\S.*)$/i.exec(hzT(name)); return m ? `${m[2]} (${m[1]})` : hzT(name); };
+const hzRoomLoc = (d, it) => { const r = (d.rooms || []).find(x => x.id === it.room); return r ? hzRoomText(r.name) : ''; };
+const hzLoc = (d, it, extra) => { const r = hzRoomLoc(d, it), x = hzT(extra); return !x || x.toLowerCase() === r.toLowerCase() ? r : !r ? x : /\)$/.test(r) ? `${r.slice(0, -1)}, ${hzLow(x)})` : `${r} (${hzLow(x)})`; }; // "Kitchen (under sink)", "Bathroom (Location 2, under sink)"
+const hzNum = v => { const m = /\d[\d,]*(\.\d+)?/.exec(hzT(v)); return m ? m[0].replace(/,/g, '') : ''; };
+const hzAnd = a => a.length < 2 ? (a[0] || '') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
+const hzRefrig = it => hzT(it.refrig) || (/\b(R|HFC|CFC|HCFC)[- ]?\d{2,3}/i.test(it.label || '') ? hzT(it.label) : '');
+const HZ_HG = {'Thermostats': 'Thermostat', 'Fluorescent Bulbs': 'Fluorescent tube', 'Compact Fluorescent Bulbs': 'Compact fluorescent', 'Switches': 'Switch'};
+const hzTanks = d => ((d.building || {}).tanks || []).filter(t => ['cap', 'type', 'material', 'contents', 'loc'].some(k => hzT(t[k])));
+// rows for one report section, in HazData's own columns; _id = survey entry it came from
+function hzRows(d, k) {
+  const L = t => hzItems(d, t), any = (it, ks) => ks.some(x => hzT(it[x]));
+  switch (k) {
+    case 'swab': return L('lead_swab').filter(it => any(it, ['loc', 'res', 'colour'])).slice().sort(hzSort).map(it => ({_id: it.id, sid: hzT(it.sid), loc: hzLoc(d, it, it.loc), colour: hzT(it.colour), res: {Presence: 'Yes', Absence: 'No'}[it.res] || ''}));
+    case 'hg': return L('merc').map(it => { const what = HZ_HG[it.type || 'Thermostats'] || 'Other', lamp = /fluor/i.test(what); return {_id: it.id, what, qty: hzNum(it.count), fix: lamp ? hzNum(it.fix) : '', loc: hzRoomLoc(d, it), hg: hzT(it.hg) || (lamp || it.type === 'Bulk Mercury' ? 'Yes' : '')}; });
+    case 'rad': return L('rad').map(it => ({_id: it.id, what: it.type || 'Smoke detector', qty: hzNum(it.count), loc: hzRoomLoc(d, it)}));
+    case 'pcb': return L('pcb_ballast').filter(it => any(it, ['fixture', 'bulbs', 'serial', 'model', 'label', 'loc', 'pcb'])).map(it => ({_id: it.id, type: hzT(it.fixture), bulbs: hzT(it.bulbs), model: hzT(it.model) || hzT(it.serial), label: hzT(it.label), loc: hzLoc(d, it, it.loc), pcb: hzT(it.pcb)}));
+    case 'mould': return L('mould').filter(it => any(it, ['loc', 'qty', 'desc'])).map(it => { const q = hzT(it.qty); return {_id: it.id, loc: hzLoc(d, it, it.loc), area: /^[\d.,]+$/.test(q) ? q + ' m²' : q, desc: hzT(it.desc)}; });
+    case 'ods': return L('ods').filter(it => any(it, ['equip', 'label', 'refrig', 'loc'])).map(it => ({_id: it.id, equip: hzLow(hzT(it.equip)), qty: hzNum(it.qty), refrig: hzRefrig(it), loc: hzRoomLoc(d, it), ods: hzT(it.ods)}));
+    case 'uffi': return L('uffi').map(it => ({_id: it.id, loc: hzLoc(d, it, it.loc), desc: hzT(it.desc)}));
+    case 'silica': { const rows = L('silica').map(it => ({_id: it.id, mat: hzLow(hzT(it.mat)) || 'building materials', loc: hzLoc(d, it, it.loc), qty: hzT(it.qty)}));
+      (d.rooms || []).forEach(r => { if ((((d.roomInfo || {})[r.id] || {}).ds || {}).silica && !L('silica').some(it => it.room === r.id)) rows.push({_id: 'ds:' + r.id, mat: 'building materials', loc: hzRoomText(r.name), qty: ''}); }); return rows; }
+    case 'bio': return L('bio').map(it => ({_id: it.id, type: it.type || 'Rodent', loc: hzRoomLoc(d, it), area: hzT(it.area)}));
+    case 'chem': return L('chem').filter(it => any(it, ['product', 'container', 'qty'])).map(it => { const c = hzT(it.container), q = hzT(it.qty); return {_id: it.id, name: hzT(it.product), qty: c && q ? (/^\d+$/.test(q) ? (q === '1' ? c : `${q} × ${c}`) : `${q}, ${c}`) : c || q, loc: hzRoomLoc(d, it)}; });
+    case 'phc': return hzTanks(d).map((t, i) => ({_id: 'tank:' + i + ':' + hzT(t.cap) + hzT(t.type) + hzT(t.contents), type: [hzLow(hzT(t.material)), hzT(t.type) || 'storage tank'].filter(Boolean).join(' '), size: hzT(t.cap), contents: hzLow(hzT(t.contents)), loc: hzT(t.loc)}));
+    case 'wood': return L('wood').map(it => ({_id: it.id, loc: hzLoc(d, it, it.loc), desc: hzLow(hzT(it.desc))}));
+  }
+  return [];
+}
+// same "positive row" rule as HazData, so both apps show the same result
+const hzPos = (k, r) => k === 'swab' ? r.res === 'Yes' : k === 'hg' ? r.hg !== 'No' : k === 'ods' ? r.ods !== 'No' : k === 'pcb' ? /^[YS]/.test(r.pcb) : true;
+const hzLeadItems = d => hzItems(d, 'lead_equip').filter(it => hzT(it.item) || hzT(it.desc));
+function hzSecState(d, k) {
+  const x = (d.report && d.report.sec && d.report.sec[k]) || {}, rows = hzRows(d, k), pos = rows.some(r => hzPos(k, r)) || (k === 'swab' && hzLeadItems(d).length > 0);
+  return {rows, pos, n: rows.length + (k === 'swab' ? hzLeadItems(d).length : 0), st: x.st || '', note: x.note || '', result: pos ? 'found' : x.st || (rows.length ? 'none' : '')};
+}
+// facts recorded in the survey that HazData has no column for go in the section's extra sentence
+function hzAutoNote(d, k) {
+  const out = [];
+  if (k === 'swab') { const l = hzLeadItems(d); if (l.length) out.push(`The following lead-containing items were recorded: ${hzAnd(l.map(it => { const n = hzNum(it.count), r = hzRoomLoc(d, it), x = [n && n !== '1' ? n : '', hzT(it.item) ? hzLow(hzT(it.desc)) : ''].filter(Boolean).join(', '); return `${hzLow(hzT(it.item) || hzT(it.desc))}${x ? ` (${x})` : ''}${r ? ` in the ${r}` : ''}`; }))}.`); }
+  if (k === 'hg') { const l = hzItems(d, 'merc').filter(it => ['Bulk Mercury', 'Other'].includes(it.type)); if (l.length) out.push(`The other mercury ${l.length > 1 ? 'items noted above are' : 'item noted above is'} ${hzAnd(l.map(it => { const x = hzLow(hzT(it.desc)), r = hzRoomLoc(d, it); return `${it.type === 'Bulk Mercury' ? `bulk mercury${x ? ` (${x})` : ''}` : x || 'equipment'}${r ? ` in the ${r}` : ''}`; }))}.`); }
+  if (k === 'pcb') { const l = hzItems(d, 'pcb_bulk').filter(it => hzT(it.sid) && (hzT(it.loc) || hzT(it.desc))); if (l.length) out.push(`${l.length > 1 ? 'Bulk samples' : 'Bulk sample'} ${hzAnd(l.map(it => `${hzT(it.sid)} (${[hzLow(hzT(it.desc)), hzLoc(d, it, it.loc)].filter(Boolean).join(', ')})`))} ${l.length > 1 ? 'were' : 'was'} collected for PCB analysis.`); }
+  if (k === 'phc') { const l = hzTanks(d).filter(t => t.staining === 'Yes'); if (l.length) out.push(`Staining was noted at the ${hzAnd(l.map(t => [hzT(t.cap), hzLow(hzT(t.material)), hzT(t.type) || 'tank'].filter(Boolean).join(' ')))}.`); }
+  return out.join(' ');
+}
+const hzStaffNames = d => { const s = hzT(d.surveyors), l = S.staff.filter(x => s.includes(x.full_name)); return l.length ? hzAnd(l.sort((a, b) => s.indexOf(a.full_name) - s.indexOf(b.full_name)).map(x => x.full_name)) : s; };
+// the section a photo goes to by itself: observation photos follow their entry; asbestos and paint sample photos already travel with the sample
+const hzPhAuto = (d, p) => { if (/^sec:/.test(p.ref || '')) return p.ref.slice(4); const s = HZ_RS.find(x => x[3].some(t => hzItems(d, t).some(it => it.id === p.ref))); return s ? s[0] : ''; };
+const hzPhSec = (d, p) => p.rs != null ? p.rs : hzPhAuto(d, p);
+function hzPhCap(d, p) {
+  if (hzT(p.caption)) return hzT(p.caption);
+  const f = HZ_T.flatMap(t => hzItems(d, t.k).map(it => [it, t])).find(([it]) => it.id === p.ref);
+  if (!f) return /^sec:/.test(p.ref || '') ? (p.ref === 'sec:intro' ? 'Site overview' : (HZ_FIGSEC.find(x => x[0] === p.ref.slice(4)) || [])[1] || '') : '';
+  const [it, t] = f, one = {'Thermostats': 'Thermostat', 'Fluorescent Bulbs': 'Fluorescent light tubes', 'Compact Fluorescent Bulbs': 'Compact fluorescent lamps', 'Switches': 'Mercury switch', 'Bulk Mercury': 'Bulk mercury'}[it.type];
+  const what = t.k === 'merc' ? (one || hzT(it.desc) || 'Mercury equipment') : t.k === 'rad' ? (it.type === 'Other' ? hzT(it.desc) || 'Equipment' : it.type || 'Smoke detector') : t.k === 'pcb_ballast' ? `Light ballast${hzT(it.fixture) ? `, ${hzLow(hzT(it.fixture))}` : ''}` : t.k === 'lead_swab' ? `Lead swab ${hzT(it.sid)}` : t.k === 'bio' ? `${it.type || 'Rodent'} evidence` : t.k === 'mould' ? (hzT(it.desc) || 'Mould') : t.k === 'uffi' ? 'Suspected UFFI' : t.k === 'wood' ? (hzT(it.desc) || 'Preserved wood')
+    : hzT(it.item) || hzT(it.equip) || hzT(it.product) || hzT(it.mat) || (t.code && hzT(it.sid) ? `Sample ${hzT(it.sid)}` : '') || t.t;
+  const r = hzRoomLoc(d, it); return [what, r].filter(Boolean).join(' – ');
+}
+// a first draft of the building description from the Building information page
+function hzBuildingDraft(d) {
+  const b = d.building || {}, v = k => hzT(b[k]), low = k => hzLow(v(k)), a = [], c = [];
+  const WORD = {1: 'single', 2: 'two', 3: 'three', 4: 'four', 5: 'five'}, st = v('storeys'), sty = st ? (/^\d+$/.test(st) ? `${WORD[st] || st}-storey ` : /stor/i.test(st) ? st + ' ' : st + '-storey ') : '';
+  const mats = (b.structure || []).map(x => x.toLowerCase()), art = /^(8|11|18|eight|a\b)/i.test(sty) ? 'an' : 'a';
+  a.push(`The structure is ${art} ${sty}${mats.length ? hzAnd(mats) + ' ' : ''}building${v('constructed') ? ` constructed in ${v('constructed').replace(/^in\s+/i, '')}` : ''}${v('renovated') ? `, with a substantial renovation in ${v('renovated').replace(/^in\s+/i, '')}` : ''}.`);
+  if (v('formerUses')) a.push(`Former uses of the building include: ${low('formerUses')}.`);
+  if (v('mezzanine') && !/^(no|none|n\/a)$/i.test(v('mezzanine'))) a.push(`Mezzanine: ${low('mezzanine')}.`);
+  [['foundation', 'The foundation is'], ['floorSystem', 'The floor system is'], ['roof', 'The roof is'], ['exteriorCladding', 'The exterior cladding is'], ['interiorFinish', 'The interior finish is']].forEach(([k, t]) => { if (v(k)) c.push(`${t} ${low(k)}.`); });
+  const heat = (b.heating || []).map(x => ({'Individual Propane': 'individual propane units', 'Heat Pump': 'a heat pump', 'Forced Air': 'forced air', 'Electrical Heaters': 'electrical heaters', 'Radiant': 'radiant heat'})[x] || x.toLowerCase()), fuel = (b.fuel || []).map(x => x.toLowerCase());
+  if (heat.length) c.push(`The building is heated by ${hzAnd(heat)}${fuel.length ? ` (${hzAnd(fuel)})` : ''}.`); else if (fuel.length) c.push(`The heating fuel is ${hzAnd(fuel)}.`);
+  if (v('hvac')) c.push(`HVAC: ${low('hvac')}.`);
+  const rooms = (d.rooms || []).map(r => hzRoomText(r.name));
+  return [a.join(' '), c.join(' '), rooms.length ? `The following areas were assessed: ${rooms.join('; ')}.` : ''].filter(Boolean).join('\n\n');
+}
+/* what still needs an answer before the report reads correctly */
+function hzRepGaps(d) {
+  const out = [], r = d.report || {}, n = (l, f) => l.filter(f).length, s = (c, a, b) => c === 1 ? a : b;
+  const pc = n(hzRows(d, 'pcb'), x => !x.pcb); if (pc) out.push(['pcb', `${pc} light ballast${s(pc, ' has', 's have')} no “PCBs present?” answer. The report will describe them as confirmed free of PCBs.`]);
+  const sw = n(hzRows(d, 'swab'), x => !x.res); if (sw) out.push(['lead', `${sw} lead swab${s(sw, ' has', 's have')} no result. The report will read as no lead detected.`]);
+  const hg = n(hzRows(d, 'hg'), x => !x.hg); if (hg) out.push(['mercury', `${hg} mercury item${s(hg, ' has', 's have')} no “Contains mercury?” answer. The report will say mercury is present.`]);
+  const od = n(hzRows(d, 'ods'), x => !x.ods); if (od) out.push(['ods', `${od} refrigeration or AC unit${s(od, ' has', 's have')} no “ODS?” answer. The report will treat them as containing an ODS.`]);
+  const open = HZ_RS.filter(([k]) => !hzSecState(d, k).result); if (open.length) out.push(['report', `Not marked yet: ${open.map(x => x[1]).join(', ')}. The report will say none were found.`]);
+  if (!hzT(r.building)) out.push(['report', 'No description of the building yet.']);
+  return out;
+}
+// "checked, none found" ticks, shown on the page where each item is recorded
+function hzNoneCard(n, ed, page) {
+  const d = n.data, L = HZ_RS.filter(s => s[2] === page); if (!L.length) return '';
+  return `<div class="card hznone"><h3 style="margin:0">Checked the whole building, none found</h3><p class="small muted" style="margin:4px 0 8px">Tick what you looked for and did not see anywhere in the building. HazData’s report then says none was found.</p>
+   <div class="hzds">${L.map(([k, l]) => { const s = hzSecState(d, k); return `<label class="chk"><input type="checkbox" data-hznone="${k}" ${s.st === 'none' && !s.n ? 'checked' : ''} ${s.n ? 'disabled' : ''}> ${esc(l)}${s.n ? ` <span class="muted small">(${s.n} recorded)</span>` : ''}</label>`; }).join('')}</div></div>`;
+}
+const hzAnyReport = d => hzSamples(d) > 0 || (d.photos || []).length > 0 || HZ_RS.some(([k]) => hzSecState(d, k).result) || Object.entries(d.report || {}).some(([k, v]) => k !== 'sec' && hzT(v));
+function hzReportPage(n, ed) {
+  const d = n.data, r = hzRep(d), v = k => esc(r[k] || '');
+  const inp = (k, l, ph = '', type = 'text') => `<label class="f">${esc(l)}<input type="${type}" data-hzr="${k}" value="${v(k)}" placeholder="${esc(ph)}" ${type === 'text' && /Ha$|M2$/.test(k) ? 'inputmode="decimal"' : ''}></label>`;
+  const area = (k, l, ph, rows = 2) => `<label class="f">${esc(l)}<textarea data-hzr="${k}" rows="${rows}" placeholder="${esc(ph)}">${v(k)}</textarea></label>`;
+  const chip = s => s.result === 'found' ? '<span class="chip hzfound">Found</span>' : s.result === 'none' ? '<span class="chip reviewed">None found</span>' : '<span class="chip draft">Not marked</span>';
+  const ph = d.photos || [], obs = ph.filter(p => hzPhAuto(d, p) || hzPhSec(d, p)), oth = ph.filter(p => !obs.includes(p));
+  const row = p => { const cur = hzPhSec(d, p); return `<div class="hzphr"><img data-thumb="${esc(p.id)}" alt="Photo"><div class="grow"><select data-hzphsec="${esc(p.id)}" aria-label="Report section">${HZ_FIGSEC.map(([k, l]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
+     <input type="text" data-hzphcap="${esc(p.id)}" value="${esc(p.caption || '')}" placeholder="${esc(hzPhCap(d, p) || 'Caption')}" aria-label="Caption"></div>${ed && /^sec:/.test(p.ref || '') ? `<button type="button" class="btn sm warn" data-act="hzphdel" data-id="${esc(p.id)}" aria-label="Remove photo">✕</button>` : ''}</div>`; };
+  return `<div class="card"><h2 style="margin-top:0">Report details</h2><p class="small muted" style="margin:0 0 8px">HazData puts these into the Word report. Everything here is optional; anything left blank can be typed in HazData.</p>
+   <div class="grid2"><label class="f">Site visit date<input type="date" data-hzr="visit" value="${esc(r.visit || d.date || '')}"></label>${inp('staff', 'Site work done by', hzStaffNames(d))}</div>
+   ${area('building', 'Description of the building', 'Age, storeys, foundation, exterior and interior finishes, heating, rooms. A blank line starts a new paragraph.', 5)}
+   ${ed ? '<div class="row small" style="margin:-4px 0 10px"><button type="button" class="btn sm" data-act="hzbdraft">✎ Draft from building information</button></div>' : ''}
+   ${area('paintCond', 'Paint condition (one sentence)', 'e.g. All painted surfaces observed appeared to be in good condition with no peeling or water damage.')}
+   ${ed ? '<div class="row small" style="margin:-4px 0 10px"><button type="button" class="btn sm" data-act="hzpaintok">Good condition, no peeling</button></div>' : ''}
+   ${area('limitsSite', 'Limitations at this site', 'e.g. The attic was inaccessible at the time of the site visit.')}
+   <div class="grid2">${inp('pid', 'PID')}${inp('owner', 'PID registered to')}${inp('siteHa', 'Site area (hectares)')}${inp('bldgM2', 'Building area (m²)')}
+   <label class="f">Work planned<select data-hzr="purpose">${['', 'renovations', 'demolition', 'renovations or demolition'].map(o => `<option value="${o}" ${r.purpose === o || (!r.purpose && !o) ? 'selected' : ''}>${o ? o[0].toUpperCase() + o.slice(1) : 'Choose…'}</option>`).join('')}</select></label></div></div>
+  <div class="card"><h2 style="margin-top:0">Found or none found</h2><p class="small muted" style="margin:0 0 8px">Entries recorded in the survey decide the result. For anything you checked and did not see, tick “none found”.</p>
+   ${HZ_RS.map(([k, l, page]) => { const s = hzSecState(d, k); return `<div class="hzrs"><div class="row" style="gap:8px;align-items:center"><button type="button" class="linkb" data-hzgo="${page}"><b>${esc(l)}</b></button>${chip(s)}<span class="muted small">${s.n ? `${s.n} recorded` : ''}</span><span class="grow"></span>
+     ${s.n ? '' : `<label class="chk small"><input type="checkbox" data-hznone="${k}" ${s.st === 'none' ? 'checked' : ''}> Checked, none found</label>`}</div>
+     <input type="text" data-hzrn="${k}" value="${esc(s.note)}" placeholder="Extra sentence for the report (optional)" aria-label="${esc(l)} – extra sentence"></div>`; }).join('')}
+   ${ed ? '<div class="row" style="margin-top:8px"><button type="button" class="btn sm" data-act="hznoneall">Tick all that aren’t marked</button></div>' : ''}</div>
+  <div class="card"><h2 style="margin-top:0">Photos for the report</h2><p class="small muted" style="margin:0 0 8px">Photos of observations go to their own section. Asbestos and paint sample photos already travel with the samples, so they are left out here unless you choose a section.</p>
+   ${ed ? `<div class="row" style="gap:6px;margin-bottom:8px"><label class="btn sm">📷 Site overview photo<input type="file" accept="image/*" capture="environment" data-hzphoto="sec:intro" hidden></label><label class="btn sm">🖼 Add<input type="file" accept="image/*" multiple data-hzphoto="sec:intro" hidden></label></div>` : ''}
+   ${obs.map(row).join('') || '<p class="muted small">No observation photos yet.</p>'}
+   ${oth.length ? `<details><summary class="small">Sample photos (${oth.length})</summary>${oth.map(row).join('')}</details>` : ''}</div>
+  <div class="row" style="justify-content:space-between"><button type="button" class="btn" data-act="hzhazdata" data-keep>⇪ Export for HazData</button><button type="button" class="btn pri" data-hzgo="hub">Done →</button></div>`;
+}
+/* the report block: {report, photos, nRows, nFigs, missing}; skip = ids already exported */
+async function hzReportBlock(d, uidH, skip = new Set()) {
+  const r = d.report || {}, photos = {}, figs = [], sec = {}, ids = []; let nRows = 0, missing = 0;
+  for (const [k] of HZ_RS) {
+    const s = hzSecState(d, k), rows = s.rows.filter(x => !skip.has(x._id));
+    rows.forEach(x => ids.push(x._id)); nRows += rows.length;
+    // rows decide the result; a tick is only sent when there are none, or when only lead items (kept in the note) were found
+    const st = s.rows.length ? (k === 'swab' && s.pos && !s.rows.some(x => hzPos(k, x)) ? 'found' : '') : s.pos ? 'found' : s.st;
+    sec[k] = {st, items: rows.map(({_id, ...x}) => x), note: [hzAutoNote(d, k), hzT(s.note)].filter(Boolean).join(' ')};
+  }
+  for (const p of d.photos || []) {
+    const to = hzPhSec(d, p); if (!to || skip.has('ph:' + p.id)) continue;
+    const small = await phlSmall(p, 1400), b = small && small.blob; if (!b) { missing++; continue; }
+    const id = uidH(); photos[id] = await blobToDataUrl(b); figs.push({id, sec: to, cap: hzPhCap(d, p)}); ids.push('ph:' + p.id);
+  }
+  const report = {visit: r.visit || d.date || '', staff: hzT(r.staff) || hzStaffNames(d)};
+  ['building', 'paintCond', 'limitsSite', 'pid', 'siteHa', 'bldgM2', 'owner', 'purpose'].forEach(k => { report[k] = hzT(r[k]); });
+  report.sec = sec; report.figs = figs;
+  return {report, photos, nRows, nFigs: figs.length, missing, ids};
+}
+// choose what to export; also explains how to avoid duplicate rows
+function hzExportDialog(n) {
+  const d = n.data, sent = LS.get('hzx:' + n.id), last = sent ? JSON.parse(sent) : null, gaps = hzRepGaps(d);
+  const samples = HZ_T.filter(t => ['asbestos', 'paint'].includes(t.sub)).reduce((a, t) => a + hzItems(d, t.k).filter(x => hzT(x.sid)).length, 0);
+  const rows = HZ_RS.reduce((a, [k]) => a + hzSecState(d, k).rows.length, 0);
+  const m = modal(`<div class="mhead"><h2>Export for HazData</h2><button class="iconbtn" data-x aria-label="Close">✕</button></div>
+   <label class="hzopt"><input type="radio" name="hzx" value="full" ${samples ? 'checked' : 'disabled'}><span><b>New HazData project</b><br><span class="small muted">${samples ? `${samples} asbestos, paint and dust sample${samples === 1 ? '' : 's'} with photos, plus the report observations. Open it from HazData’s home page.` : 'Needs at least one asbestos, paint or dust sample.'}</span></span></label>
+   <label class="hzopt"><input type="radio" name="hzx" value="obs" ${samples ? '' : 'checked'}><span><b>Report observations only</b><br><span class="small muted">${rows} entr${rows === 1 ? 'y' : 'ies'} for a project already in HazData. Use Report tab → “Bring in from Hive-Notes…”.</span></span></label>
+   ${last ? `<label class="chk small" style="margin:0 0 8px 30px"><input type="checkbox" id="hznew"> Only entries and photos added since the last export (${esc(fmtDT(last.at))})</label>` : ''}
+   <div class="band small"><b>Bring each file in once.</b> HazData adds the rows every time, so bringing in the same observations twice lists them twice. A project opened from the first choice already has them.</div>
+   ${gaps.length ? `<div class="small"><b>Worth checking first</b><ul class="check">${gaps.map(([g, t]) => `<li class="no">${esc(t)} <button type="button" class="btn sm" data-fix="${g}">Open</button></li>`).join('')}</ul></div>` : ''}
+   <div class="row" style="justify-content:flex-end"><button class="btn" data-x>Cancel</button><button class="btn pri" id="hzxgo">Save file</button></div>`, 'narrow');
+  m.addEventListener('click', async e => {
+    if (e.target.closest('[data-x]')) return closeModal();
+    const f = e.target.closest('[data-fix]'); if (f) { closeModal(); LS.set('hz:' + n.id, f.dataset.fix); render(); scrollTo(0, 0); return; }
+    if (e.target.closest('#hzxgo')) { const mode = (m.querySelector('[name=hzx]:checked') || {}).value, nw = !!($('#hznew', m) || {}).checked && mode === 'obs'; closeModal(); toast('Building the file…', 2500); try { await hzHazDataExport(n, mode, nw && last ? new Set(last.ids) : new Set()); } catch (x) { console.error(x); toast(x.message || String(x), 6000); } }
+  });
+}
+document.addEventListener('input', e => {
+  const t = e.target; if (!P || !isHaz(P) || S.view !== 'plan' || !t.closest('#pform')) return; const d = P.data;
+  if (t.dataset.hzr) { hzRep(d)[t.dataset.hzr] = t.value; touch(); }
+  else if (t.dataset.hzrn) { const s = hzRep(d).sec; (s[t.dataset.hzrn] = s[t.dataset.hzrn] || {}).note = t.value; touch(); }
+  else if (t.dataset.hzphcap) { const p = d.photos.find(x => x.id === t.dataset.hzphcap); if (p) { p.caption = t.value; touch(); } }
+});
+document.addEventListener('change', e => {
+  const t = e.target; if (!P || !isHaz(P) || S.view !== 'plan' || !t.closest('#pform')) return; const d = P.data;
+  if (t.dataset.hznone) { const s = hzRep(d).sec; (s[t.dataset.hznone] = s[t.dataset.hznone] || {}).st = t.checked ? 'none' : ''; touch(); if (LS.get('hz:' + P.id) === 'report') { const y = scrollY; render(); scrollTo(0, y); } }
+  else if (t.dataset.hzphsec) { const p = d.photos.find(x => x.id === t.dataset.hzphsec); if (p) { p.rs = t.value; touch(); } }
+});
+async function hzRepClick(act) {
+  const d = P.data, r = hzRep(d), again = () => { touch(); const y = scrollY; render(); scrollTo(0, y); };
+  if (act === 'hzbdraft') { if (hzT(r.building) && !await ask('Replace the description?', 'Replace what is typed with a new draft from the building information?', 'Replace', 1)) return; r.building = hzBuildingDraft(d); again(); toast('Draft added. Read it over and edit as needed.', 5000); }
+  else if (act === 'hzpaintok') { r.paintCond = 'All painted surfaces observed appeared to be in good condition with no peeling or water damage.'; again(); }
+  else if (act === 'hznoneall') { const L = HZ_RS.filter(([k]) => !hzSecState(d, k).result); if (!L.length) { toast('Every section is already marked.'); return; }
+    if (!await ask('Mark as none found?', `This records that you checked for and did not find: ${L.map(x => x[1]).join(', ')}.`, 'Yes, none found')) return; L.forEach(([k]) => { (r.sec[k] = r.sec[k] || {}).st = 'none'; }); again(); }
 }
 
 /* ================= FLOOR PLAN SKETCH (HazMat surveys) =================
