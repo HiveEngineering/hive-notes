@@ -95,6 +95,8 @@ input:disabled,textarea:disabled,select:disabled{opacity:.85;background:transpar
 .ot svg{width:18px;height:18px}.ot svg.wide{width:26px}.ot.on{background:var(--navy);color:#fff}
 @media(max-width:900px){.top{flex-wrap:wrap;row-gap:4px}.opent{order:9;flex:1 0 100%}}
 /* wetlands */
+.wph{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}@media(max-width:900px){.wph{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:480px){.wph{gap:10px}}
+.wpb{border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px}.wpb h3{margin:0!important}.wpb .pic{aspect-ratio:4/3;border-radius:8px;background:var(--light);display:grid;place-items:center;overflow:hidden;color:var(--muted);font-size:14px}.wpb .pic.none{border:2px dashed var(--line);background:none}.wpb .pic{position:relative}.wpb img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}.wpb .row{gap:6px}.wpb .btn{flex:1 1 auto;justify-content:center;text-align:center}.wpb .meta{font-size:12.5px;color:var(--muted);line-height:1.35}
 .wyn{display:flex;justify-content:space-between;align-items:center;gap:6px 16px;flex-wrap:wrap;border-top:1px solid var(--line);padding:2px 0}.wynb{display:flex;gap:18px;font-weight:600}.wq{border-top:1px solid var(--line);padding:8px 0 2px}.wq p{margin:0}.wq .row{gap:4px 20px}
 .wnav{position:sticky;top:var(--hdr,56px);z-index:6;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;background:var(--bg);padding:8px 0;margin:4px 0}.wnav button{flex:none;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:20px;min-height:38px;padding:0 14px;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
 #pform section.card>h2{margin-top:0}#pform section h3{margin:18px 0 6px}.wst{border-top:1px solid var(--line);padding:4px 0 12px}.wst h3{margin:10px 0 6px!important}.wplot,.wtot{display:flex;gap:8px;align-items:center;font-size:14px;font-weight:600}.wplot input{width:150px;margin:0;min-height:38px}.wtot input{width:84px}
@@ -294,7 +296,7 @@ details>summary{cursor:pointer;font-weight:600;min-height:36px;display:flex;alig
 <script>
 {
 'use strict';
-const VERSION = '0.10.0';
+const VERSION = '0.11.0';
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -522,12 +524,12 @@ const Live = {
     for (const n of Object.values(S.notes)) {
       if (n._deleted) { const {error} = await this.sb.from('hn_notes').delete().eq('id', n.id); if (!error || error.code === 'PGRST116') delete S.notes[n.id]; continue; }
       if (!n._dirty || n._queued) continue;
-      if ((isObs(n) || isHaz(n) || isGn(n)) && n.owner === S.me.id) await this.uploadPhotos(n);
+      if ((isObs(n) || isHaz(n) || isGn(n) || isWet(n)) && n.owner === S.me.id) await this.uploadPhotos(n);
       const stamp = n.updated_at; await this.write(n); if (n.updated_at === stamp) n._dirty = false; // edits made during the upload stay dirty
     }
     for (const item of S.outbox.slice()) {
       const n = S.notes[item.id]; if (!n) { S.outbox = S.outbox.filter(o => o !== item); continue; }
-      if (isObs(n) || isHaz(n) || isGn(n)) await this.uploadPhotos(n);
+      if (isObs(n) || isHaz(n) || isGn(n) || isWet(n)) await this.uploadPhotos(n);
       const ext = item.ext || 'pdf', path = n.owner + '/' + n.id + '.' + ext;
       const up = await this.sb.storage.from('hn-pdfs').upload(path, item.pdf, {upsert: true, contentType: WET_MIME[ext] || 'application/pdf'}); if (up.error) throw up.error;
       n.pdf_path = path;
@@ -3384,7 +3386,7 @@ async function phlAdd(files, how) {
 function phlLocate(n, p, say) { // the phone's own position, for photos taken just now
   if (!navigator.geolocation) { if (say) toast('This browser can’t give a location.'); return; }
   Object.defineProperty(p, '_loc', {value: true, configurable: true, writable: true, enumerable: false});
-  const done = () => { p._loc = false; if (P === n && $(`[data-phm="${p.id}"]`)) phlTouchRow(p); };
+  const done = () => { p._loc = false; if (P === n && $(`[data-phm="${p.id}"]`)) phlTouchRow(p); const wm = P === n && $(`[data-wphm="${p.id}"]`); if (wm) wm.innerHTML = wetPhHtml(p); };
   navigator.geolocation.getCurrentPosition(pos => {
     const c = pos.coords; p.lat = +c.latitude.toFixed(7); p.lon = +c.longitude.toFixed(7); p.acc = c.accuracy ? Math.round(c.accuracy) : null; p.geo = 'phone'; if (phlNum(c.altitude) != null) p.alt = +c.altitude.toFixed(1); else delete p.alt;
     if (P === n) touch(); else { n._dirty = true; n.updated_at = new Date().toISOString(); saveNotes(); queueSync(); } done();
@@ -3605,6 +3607,30 @@ function wetCalc(pt) {
   return {auto, val: k => { const v = val(k); return v == null ? '' : v; }, dom, vi, tick: k => (pt.vi || {})[k] != null ? !!pt.vi[k] : !!vi[k], noStat, noCov, any, domNoStat: D.filter(s => !s).length};
 }
 
+/* ---------- photos: one facing north, east, south and west at each point (d.photos: {id, pt, dir, date, dt, lat, lon, alt, deg…}) ---------- */
+const WET_DIR = [['N', 'North', 0], ['E', 'East', 90], ['S', 'South', 180], ['W', 'West', 270]];
+const wetPhoto = (d, pt, dir) => (d.photos || []).find(p => p.pt === pt && p.dir === dir);
+const wetPhMeta = p => [p.date ? p.date + (p.dt ? ' ' + p.dt.slice(0, 5) : '') : '', p.lat != null ? `${(+p.lat).toFixed(5)}, ${(+p.lon).toFixed(5)}` : ''].filter(Boolean).join('  ·  ');
+const wetPhHtml = p => esc(wetPhMeta(p)).replace('  ·  ', '<br>');
+// the phone's own compass reading, when the photo has one that is clearly not this direction (true and magnetic north differ by about 17° here, so allow plenty)
+const wetPhOff = p => { const x = WET_DIR.find(y => y[0] === p.dir); if (p.deg == null || !x) return ''; const o = Math.abs(((p.deg - x[2]) % 360 + 540) % 360 - 180); return o > 67 ? `The photo’s compass reads ${Math.round(p.deg)}° (${WET_DIR[Math.round(p.deg / 90) % 4][1].toLowerCase()}). Is this the right box?` : ''; };
+async function wetAddPhoto(file, dir, cam) {
+  const n = P, pt = wetTab(P); if (!wetCur()) return;
+  try {
+    const m = await phlMeta(file), {blob, w, h} = await shrinkToBlob(file), id = uid(); await DB.set(phKey(id), blob);
+    const old = (n.data.photos = n.data.photos || []).findIndex(p => p.pt === pt && p.dir === dir); if (old >= 0) await removeObsPhoto(old);
+    const p = {id, pt, dir, caption: '', date: today(), at: new Date().toISOString(), w, h, ...m}; n.data.photos.push(p); if (cam && !phlHas(p) && LS.get('phlloc') !== '0') phlLocate(n, p);
+  } catch (e) { toast(e.message || String(e), 5000); }
+  touch(); const y = scrollY; render(); scrollTo(0, y);
+}
+// shrunk copies for the form: {point id: {N: {bytes, w, h, p}}}
+async function wetPhotos(n) {
+  const out = {}, miss = [];
+  for (const pt of n.data.points || []) for (const [k, l] of WET_DIR) { const p = wetPhoto(n.data, pt.id, k); if (!p) continue; const s = await phlSmall(p, 1000); if (!s) { miss.push(`${pt.name || 'point'} ${l.toLowerCase()}`); continue; } (out[pt.id] = out[pt.id] || {})[k] = {p, w: s.w, h: s.h, bytes: new Uint8Array(await s.blob.arrayBuffer())}; }
+  if (miss.length) throw new Error(`These photos aren’t on this device${S.online ? ' or in the cloud' : '. Go online to download them'}: ${miss.join(', ')}.`);
+  return out;
+}
+
 /* ---------- list, new, copy ---------- */
 function viewWetList(app) {
   const tab = S.param || 'mine', all = Object.values(S.notes).filter(n => !n._deleted && isWet(n));
@@ -3625,7 +3651,7 @@ function wetNextName(d) { const l = d.points || [], last = l.length ? l[l.length
 function newWet(from) {
   const id = uid(), now = new Date().toISOString(), me = S.me, f = from ? clone(from.data) : {}, keep = k => (from ? f[k] : '') || '';
   const data = {projectNo: keep('projectNo'), site: keep('site'), municipality: keep('municipality'), date: today(), applicant: keep('applicant'), investigators: keep('investigators') || me.full_name, affiliation: keep('affiliation') || 'Hive Engineering',
-    landform: keep('landform'), relief: keep('relief'), slope: keep('slope'), wetType: keep('wetType'), climatic: '', normal: '', dist: {}, prob: {}, fmt: keep('fmt') || LS.get('wetfmt') || 'docx', points: [wetPoint('SP1')]};
+    landform: keep('landform'), relief: keep('relief'), slope: keep('slope'), wetType: keep('wetType'), climatic: '', normal: '', dist: {}, prob: {}, fmt: keep('fmt') || LS.get('wetfmt') || 'docx', points: [wetPoint('SP1')], photos: []};
   const n = {id, section: 'wetlands', kind: 'wetland_delineation', owner: me.id, pm: from ? from.pm : null, status: 'draft', title: data.site, project_no: data.projectNo, data, created_at: now, updated_at: now, _dirty: true, _local: true};
   S.notes[id] = n; saveNotes(); LS.set('wtab:' + id, 'info'); go('plan', id);
 }
@@ -3642,7 +3668,8 @@ function wetWarnings(n) { // worth a look, but they don't stop the form
   for (const p of d.points || []) { const c = wetCalc(p), m = [['hv', 'Hydrophytic Vegetation'], ['hsp', 'Hydric Soil'], ['hw', 'Wetland Hydrology'], ['inWet', 'Within a Wetland']].filter(([k]) => !p[k]).map(x => x[1]);
     if (m.length) out.push([p.id, `${p.name || 'Point'}: Yes or No for ${m.join(', ')}`]);
     if (c.noStat) out.push([p.id, `${p.name || 'Point'}: ${c.noStat} species with no indicator status (left out of the Prevalence Index)`]);
-    if (c.noCov) out.push([p.id, `${p.name || 'Point'}: ${c.noCov} species with no % cover (left out of the calculations)`]); }
+    if (c.noCov) out.push([p.id, `${p.name || 'Point'}: ${c.noCov} species with no % cover (left out of the calculations)`]);
+    const np = WET_DIR.filter(([k]) => !wetPhoto(d, p.id, k)).map(x => x[1].toLowerCase()); if (np.length) out.push([p.id, `${p.name || 'Point'}: no photo facing ${np.join(', ')}`]); }
   return out;
 }
 
@@ -3659,7 +3686,7 @@ function viewWet(app) {
   <div class="steps" role="tablist"><button data-wt="info" class="${tab === 'info' ? 'on' : ''}">Project Info</button>${(d.points || []).map(p => `<button data-wt="${esc(p.id)}" class="${tab === p.id ? 'on' : ''}">${esc(p.name || 'Unnamed point')}</button>`).join('')}${ed ? '<button data-act="wetadd" class="wadd" aria-label="Add sampling point">+ Sampling point</button>' : ''}<button data-wt="send" class="${tab === 'send' ? 'on' : ''}">${ed ? 'Review &amp; send' : 'Summary'}</button></div>
   <form id="pform" onsubmit="return false">${tab === 'info' ? wetInfo(n, ed) : tab === 'send' ? wetSend(n, ed) : wetPointPage(n, ed, i)}</form>`;
   if (!ed) $$('#pform input,#pform select,#pform textarea').forEach(x => { if (!x.matches('[data-keep]')) x.disabled = true; });
-  $$('#pform textarea').forEach(autoGrow); if (i >= 0) wetRefresh();
+  $$('#pform textarea').forEach(autoGrow); if (i >= 0) wetRefresh(); if ($('img[data-thumb]')) fillThumbs();
   const st = $('.steps'), on = $('.steps .on'); if (on && st.scrollWidth > st.clientWidth) st.scrollLeft += on.getBoundingClientRect().left - st.getBoundingClientRect().left - 40;
 }
 function wetActions(n) {
@@ -3691,7 +3718,7 @@ function wetInfo(n, ed) {
 const wetCalcIn = (k, label) => `<input type="text" inputmode="decimal" data-wc="${k}" aria-label="${esc(label)}">`;
 function wetPointPage(n, ed, i) {
   const d = n.data, p = d.points[i], b = `points.${i}.`, v = x => esc(x == null ? '' : x), ta = (k, label, ph) => `<label class="f">${label}<textarea data-f="${b}${k}" rows="3" placeholder="${esc(ph || '')}">${v(p[k])}</textarea></label>`;
-  const nav = [['sum', 'Summary'], ['veg', 'Vegetation'], ['soil', 'Soil'], ['hyd', 'Hydrology'], ['obs', 'Field Observations']];
+  const nav = [['sum', 'Summary'], ['veg', 'Vegetation'], ['soil', 'Soil'], ['hyd', 'Hydrology'], ['obs', 'Field Observations'], ['pho', 'Photos']];
   const spp = k => (p[k].rows || []).map((r, j) => `<div class="wsp"><span class="no">${j + 1}</span><input type="text" class="nm" data-f="${b}${k}.rows.${j}.n" data-wn="${k}.${j}" list="wetspp" value="${v(r.n)}" placeholder="Scientific name" aria-label="Species" autocapitalize="sentences" spellcheck="false">
      <label>% cover<input type="text" inputmode="decimal" data-f="${b}${k}.rows.${j}.c" value="${v(r.c)}"></label><label>Dominant?<select data-f="${b}${k}.rows.${j}.d" data-wd="${k}${j}"><option value="">Auto</option><option ${r.d === 'Yes' ? 'selected' : ''}>Yes</option><option ${r.d === 'No' ? 'selected' : ''}>No</option></select></label><label>Status<input type="text" data-f="${b}${k}.rows.${j}.s" list="wetst" value="${v(r.s)}" autocapitalize="characters" spellcheck="false"></label>
      ${ed ? `<button type="button" class="btn sm warn" data-act="wetrowdel" data-t="${k}" data-i="${j}" aria-label="Remove species">✕</button>` : ''}</div>`).join('');
@@ -3726,6 +3753,9 @@ function wetPointPage(n, ed, i) {
    <h3>Secondary Indicators</h3><p class="small muted">Minimum of two required.</p><div class="wchk">${WET_H2.map(([k, l]) => wetChk(`${b}hi.s${k}`, (p.hi || {})['s' + k], esc(l))).join('')}</div></section>
   <section class="card" id="w-obs"><h2>Field Observations</h2>${obs('sw', 'Surface Water Present?')}${obs('wt', 'Water Table Present?')}${obs('sat', 'Saturation Present? <span class="muted small">(includes capillary fringe)</span>')}
    ${wetYN(b + 'hw', p.hw, '<b>Wetland Hydrology Present?</b>')}${ta('rec', 'Describe Recorded Data, if available', 'Stream gauge, monitoring well, aerial photos, previous inspections')}${ta('hydRem', 'Remarks')}</section>
+  <section class="card" id="w-pho"><h2>Photos</h2><p class="small muted">One photo facing each direction from ${v(p.name) || 'this point'}. They print on their own page after the form.</p>
+   <div class="wph">${WET_DIR.map(([k, l]) => { const x = wetPhoto(d, p.id, k), off = x && wetPhOff(x); return `<div class="wpb"><h3>${l}</h3><div class="pic ${x ? '' : 'none'}">${x ? `<img data-thumb="${v(x.id)}" alt="Photo facing ${l.toLowerCase()}">` : 'No photo yet'}</div>${x ? `<div class="meta" data-wphm="${v(x.id)}">${wetPhHtml(x)}</div>${off ? `<div class="err small">${v(off)}</div>` : ''}` : ''}
+     ${ed ? `<div class="row"><label class="btn sm">📷 ${x ? 'Retake' : 'Take'}<input type="file" accept="image/*" capture="environment" data-wph="${k}" aria-label="Take photo facing ${l.toLowerCase()}" hidden></label><label class="btn sm">🖼 Upload<input type="file" accept="image/*" data-wph="${k}" aria-label="Upload photo facing ${l.toLowerCase()}" hidden></label>${x ? `<button type="button" class="btn sm warn" data-act="wetphdel" data-id="${v(x.id)}" aria-label="Remove photo facing ${l.toLowerCase()}">✕</button>` : ''}</div>` : ''}</div>`; }).join('')}</div></section>
   <div class="row" style="justify-content:space-between"><button type="button" class="btn" data-wt="${i ? esc(d.points[i - 1].id) : 'info'}">← ${i ? esc(d.points[i - 1].name || 'Previous') : 'Project Info'}</button><div class="row">${ed ? '<button type="button" class="btn" data-act="wetadd">+ Sampling point</button>' : ''}<button type="button" class="btn pri" data-wt="${d.points[i + 1] ? esc(d.points[i + 1].id) : 'send'}">Next: ${d.points[i + 1] ? esc(d.points[i + 1].name || 'next point') : ed ? 'review &amp; send' : 'summary'} →</button></div></div>`;
 }
 // species already typed in any wetland form on this device, with the last status used, so names and statuses don't have to be typed twice
@@ -3745,7 +3775,7 @@ function wetSend(n, ed) {
     ${ed ? (pr.length ? `<ul class="check">${pr.map(li('no', '✕')).join('')}</ul>` : '<p style="color:#3c7d16;font-weight:700">✓ Everything needed is filled in.</p>') : ''}
     ${ed && wa.length ? `<p class="small" style="margin-bottom:0"><b>Still blank</b> (you can send it anyway)</p><ul class="check small">${wa.map(li('', '')).join('')}</ul>` : ''}
     <p class="small">${(d.points || []).length} sampling point${(d.points || []).length === 1 ? '' : 's'}: ${(d.points || []).map(p => `${esc(p.name || 'unnamed')}${p.inWet ? ` (${p.inWet === 'yes' ? 'wetland' : 'not wetland'})` : ''}`).join(', ')}</p></div>
-   <div class="card"><h2 style="margin-top:0">Finished form</h2><p class="small">Two pages for each sampling point, laid out like the paper form.</p><div class="row"><button type="button" class="btn" data-act="wetword" data-keep>Open in Word</button><button type="button" class="btn" data-act="wetexcel" data-keep>Open in Excel</button></div>
+   <div class="card"><h2 style="margin-top:0">Finished form</h2><p class="small">Two pages for each sampling point, laid out like the paper form, plus a page for its photos.</p><div class="row"><button type="button" class="btn" data-act="wetword" data-keep>Open in Word</button><button type="button" class="btn" data-act="wetexcel" data-keep>Open in Excel</button></div>
     <div class="f" style="margin-top:12px">Attach to the email as<div class="row">${[['docx', 'Word'], ['xlsx', 'Excel']].map(([k, l]) => `<label class="chk"><input type="radio" name="wetfmt" data-f="fmt" data-wfmt value="${k}" ${(d.fmt || 'docx') === k ? 'checked' : ''}> ${l}</label>`).join('')}</div></div></div></div>
    <div class="card"><h2 style="margin-top:0">Send to</h2><p><b>${pm ? esc(pm.full_name) : 'No project manager chosen'}</b>${pm ? `<br><span class="muted">${esc(pm.email)}</span>` : ''}</p>${list.length ? `<p class="small"><b>Also sent to:</b> ${list.map(esc).join(', ')}</p>` : ''}
     <p class="muted small">The form is emailed to the PM, with a copy to you${list.length ? ' and the wetlands email list' : ''}. If you are offline it waits on this device and sends itself when you are back online.</p></div>
@@ -3768,6 +3798,7 @@ document.addEventListener('change', e => {
   else if (t.dataset.wvi && p) { p.vi = p.vi || {}; p.vi[t.dataset.wvi] = t.checked; touch(); }
   else if (t.dataset.wn && p) { const [k, j] = t.dataset.wn.split('.'), r = p[k].rows[+j], known = wetSpecies().get(String(r.n || '').trim()); if (known && !String(r.s || '').trim()) { r.s = known; const s = $(`#pform [data-f$=".${k}.rows.${j}.s"]`); if (s) s.value = known; touch(); } }
   else if (t.matches('[data-wetper]') && t.value) { const s = staffById(t.value), cur = (P.data.investigators || '').trim(); if (s && !cur.includes(s.full_name)) { P.data.investigators = (cur ? cur + ', ' : '') + s.full_name; touch(); } render(); }
+  if (t.dataset.wph && t.files && t.files.length) { const f = t.files[0], cam = t.hasAttribute('capture'); t.value = ''; wetAddPhoto(f, t.dataset.wph, cam); return; }
   if (t.matches('[data-wfmt]')) LS.set('wetfmt', t.value);
   if (p) wetRefresh();
 });
@@ -3781,9 +3812,10 @@ async function wetClick(act, a, i) {
     case 'newwet': newWet(); return true;
     case 'dupwet': newWet(P); toast('Copied the project details. Sampling points were cleared.'); return true;
     case 'wetadd': { const p = wetPoint(wetNextName(P.data)); const last = (P.data.points || []).slice(-1)[0]; if (last) WET_STR.forEach(([k]) => { p[k].plot = last[k].plot || ''; }); (P.data.points = P.data.points || []).push(p); LS.set('wtab:' + P.id, p.id); touch(); render(); scrollTo(0, 0); return true; }
-    case 'wetptdel': { const id = wetTab(P), p = wetCur(); if (!p || !await ask('Remove sampling point?', `Remove ${p.name || 'this point'} and everything recorded for it?`, 'Remove', 1)) return true; P.data.points = P.data.points.filter(x => x.id !== id); LS.set('wtab:' + P.id, (P.data.points[0] || {}).id || 'info'); touch(); render(); scrollTo(0, 0); return true; }
+    case 'wetptdel': { const id = wetTab(P), p = wetCur(); if (!p || !await ask('Remove sampling point?', `Remove ${p.name || 'this point'} and everything recorded for it, including its photos?`, 'Remove', 1)) return true; P.data.points = P.data.points.filter(x => x.id !== id); touch(); for (let k; (k = (P.data.photos || []).findIndex(x => x.pt === id)) >= 0;) await removeObsPhoto(k); LS.set('wtab:' + P.id, (P.data.points[0] || {}).id || 'info'); touch(); render(); scrollTo(0, 0); return true; }
     case 'wetrowadd': { const p = wetCur(), k = a.dataset.t; (k === 'soil' ? p.soil : p[k].rows).push({}); again(); const l = $$(k === 'soil' ? '.wso .s-d input' : `[data-wn^="${k}."]`).pop(); if (l) l.focus({preventScroll: true}); return true; }
     case 'wetrowdel': { const k = a.dataset.t, get = () => { const p = wetCur(); return k === 'soil' ? p.soil : p[k].rows; }, r = get()[i]; if (Object.values(r || {}).some(x => String(x || '').trim()) && !await ask(k === 'soil' ? 'Remove layer?' : 'Remove species?', `Remove ${k === 'soil' ? 'this layer' : r.n ? '“' + r.n + '”' : 'this row'}?`, 'Remove', 1)) return true; const L = get(), at = L.indexOf(r); if (at >= 0) L.splice(at, 1); if (!L.length) L.push({}); again(); return true; }
+    case 'wetphdel': { if (!await ask('Remove photo?', 'Remove this photo?', 'Remove', 1)) return true; const k = (P.data.photos || []).findIndex(x => x.id === a.dataset.id); if (k >= 0) await removeObsPhoto(k); again(); return true; }
     case 'wetword': wetFileAction(P, 'docx'); return true;
     case 'wetexcel': wetFileAction(P, 'xlsx'); return true;
     case 'wetsubmit': submitWet(); return true;
@@ -3794,7 +3826,7 @@ async function wetClick(act, a, i) {
 /* ---------- the printed form: rows of cells on a 36-column grid (36 × 15 pt = 7.5 in) ----------
    cell = {a, b (columns a…b-1), t text, n number?, s size, bold, al, u (line under), wrap, L R T B (box lines)} */
 const WX = (on, l) => `${on ? '☒' : '☐'} ${l}`, WYN = v => `${WX(v === 'yes', 'Yes')}    ${WX(v === 'no', 'No')}`;
-function wetPages(d, p) {
+function wetPages(d, p, ph) {
   const C = wetCalc(p), tx = v => String(v == null ? '' : v).replace(/\r/g, '').trim(), site = k => tx((p.site || {})[k]) || tx(d[k]);
   const c = (a, b, t, o = {}) => ({a, b, t: tx(t), ...o}), f = (a, m, b, l, v, o = {}) => [c(a, m, l, o), c(m, b, v, {u: 1, wrap: 1})], B = {bold: 1};
   const page = () => ({rows: [], boxes: []}), p1 = page(), p2 = page(); let P0 = p1;
@@ -3854,7 +3886,11 @@ function wetPages(d, p) {
   r = row([c(0, 23, 'Field Observations:', B)]); const fo = (l, o = {}) => [c(0, 7, l), c(7, 13, WYN(o.p)), f(13, 17, 22, 'Depth (cm):', o.d)];
   row([fo('Surface Water Present?', p.sw)], 13); row([fo('Water Table Present?', p.wt)], 13); row([fo('Saturation Present?', p.sat), c(23, 31, 'Wetland Hydrology Present?', {bold: 1, s: 7.5}), c(31, 36, WYN(p.hw), B)], 13); q = row([c(0, 23, '(includes capillary fringe)', {s: 7})], 11); box(r, q, 0, 23); box(r, q, 23, 36);
   rem('Describe Recorded Data (stream gauge, monitoring well, aerial photos, previous inspections), if available:', p.rec, 26); rem('Remarks:', p.hydRem, 44);
-  return [p1, p2].map(wetLay);
+  // page 3, only when the point has photos: north and east over south and west
+  const p3 = page(); if (ph) { P0 = p3; row([c(0, 25, 'SITE PHOTOS', {bold: 1, s: 9}), f(25, 30, 36, 'Sampling Point:', p.name)], 15);
+    for (const [x, y] of [[0, 1], [2, 3]]) { const two = g => [[x, 0, 18], [y, 18, 36]].map(([i, a, b]) => g(WET_DIR[i], ph[WET_DIR[i][0]], a, b));
+      const a0 = row(two(([, l], q, a, b) => c(a, b, `Facing ${l}`, {bold: 1, al: 'center'})), 16); row(two((_, q, a, b) => q ? {...c(a, b, ''), img: q, mid: 1, al: 'center'} : c(a, b, 'No photo', {al: 'center', mid: 1})), 272); const a1 = row(two((_, q, a, b) => c(a, b, q ? wetPhMeta(q.p) : '', {s: 7, al: 'center'})), 14); box(a0, a1, 0, 18); box(a0, a1, 18, 36); } }
+  return (ph ? [p1, p2, p3] : [p1, p2]).map(wetLay);
 }
 function wetLay(pg) { // fill the gaps, and give every cell the lines of the boxes it touches
   const cuts = pg.rows.map(() => new Set([0, 36])); pg.boxes.forEach(b => { for (let r = b.r0; r <= b.r1; r++) { cuts[r].add(b.a); cuts[r].add(b.b); } });
@@ -3872,21 +3908,23 @@ const wetCore = (n, app) => ({'docProps/core.xml': `${WET_XH}<cp:coreProperties 
   '_rels/.rels': `${WET_XH}<Relationships xmlns="${WET_PR}"><Relationship Id="rId1" Type="${WET_R}/officeDocument" Target="${app}"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>`});
 const wetZip = files => { const o = {}; for (const k in files) o[k] = typeof files[k] === 'string' ? fflate.strToU8(files[k]) : files[k]; return fflate.zipSync(o, {level: 6}); };
 
-function wetDocx(n) {
-  const d = n.data, T = v => Math.round(v * 20), COL = 300;
+const wetFit = (q, w, h) => { const k = Math.min(w / q.w, h / q.h); return [q.w * k, q.h * k]; };
+function wetDocx(n, PH = {}) {
+  const media = []; const d = n.data, T = v => Math.round(v * 20), COL = 300;
   const run = (t, s, o = {}) => t.split('\n').map((x, i) => `${i ? '<w:r><w:br/></w:r>' : ''}${x.split(/([☒☐])/).filter(Boolean).map(y => { const bx = /^[☒☐]$/.test(y); return `<w:r><w:rPr>${bx ? '<w:rFonts w:ascii="MS Gothic" w:eastAsia="MS Gothic" w:hAnsi="MS Gothic" w:cs="Segoe UI Symbol" w:hint="eastAsia"/>' : ''}${o.bold ? '<w:b/>' : ''}${o.ul && !bx ? '<w:u w:val="single"/>' : ''}<w:sz w:val="${Math.round(s * 2)}"/></w:rPr><w:t xml:space="preserve">${wetX(y)}</w:t></w:r>`; }).join('')}`).join('');
   const cell = (c, first) => { const line = (k, on) => on ? `<w:${k} w:val="single" w:sz="6" w:space="0" w:color="000000"/>` : '', s = c.s || 8;
     let body; if (c.ul && /^(.*?)(\s{3}\(Plot size: )(.*)$/.test(c.t)) { const m = /^(.*?)(\s{3}\(Plot size: )(.*)$/.exec(c.t); body = run(m[1], s, {ul: 1}) + run(m[2] + m[3], s); } else body = c.t ? run(c.t, s, c) : '';
-    return `<w:tc><w:tcPr><w:tcW w:w="${(c.b - c.a) * COL}" w:type="dxa"/>${c.b - c.a > 1 ? `<w:gridSpan w:val="${c.b - c.a}"/>` : ''}<w:tcBorders>${line('top', c.T)}${line('left', c.L)}${line('bottom', c.B || c.u)}${line('right', c.R)}</w:tcBorders>${c.wrap || c.t.length > 60 ? '' : '<w:noWrap/>'}<w:tcMar><w:left w:w="${c.L ? 60 : 30}" w:type="dxa"/><w:right w:w="20" w:type="dxa"/></w:tcMar><w:vAlign w:val="${c.top ? 'top' : 'bottom'}"/></w:tcPr><w:p><w:pPr>${first ? '<w:pageBreakBefore/>' : ''}<w:spacing w:before="0" w:after="0"/>${c.al && c.al !== 'left' ? `<w:jc w:val="${c.al}"/>` : ''}<w:rPr><w:sz w:val="${Math.round(s * 2)}"/></w:rPr></w:pPr>${body}</w:p></w:tc>`; };
+    if (c.img) { media.push(c.img); const k = media.length, [w, h] = wetFit(c.img, 262, 262).map(x => Math.round(x * 12700)), nm = `Photo facing ${WET_DIR.find(x => x[0] === c.img.p.dir)[1].toLowerCase()}`; body = `<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${w}" cy="${h}"/><wp:docPr id="${100 + k}" name="Photo ${k}" descr="${nm}"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="${100 + k}" name="photo${k}.jpg"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdP${k}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${w}" cy="${h}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`; }
+    return `<w:tc><w:tcPr><w:tcW w:w="${(c.b - c.a) * COL}" w:type="dxa"/>${c.b - c.a > 1 ? `<w:gridSpan w:val="${c.b - c.a}"/>` : ''}<w:tcBorders>${line('top', c.T)}${line('left', c.L)}${line('bottom', c.B || c.u)}${line('right', c.R)}</w:tcBorders>${c.wrap || c.t.length > 60 ? '' : '<w:noWrap/>'}<w:tcMar><w:left w:w="${c.L ? 60 : 30}" w:type="dxa"/><w:right w:w="20" w:type="dxa"/></w:tcMar><w:vAlign w:val="${c.top ? 'top' : c.mid ? 'center' : 'bottom'}"/></w:tcPr><w:p><w:pPr>${first ? '<w:pageBreakBefore/>' : ''}<w:spacing w:before="0" w:after="0"/>${c.al && c.al !== 'left' ? `<w:jc w:val="${c.al}"/>` : ''}<w:rPr><w:sz w:val="${Math.round(s * 2)}"/></w:rPr></w:pPr>${body}</w:p></w:tc>`; };
   const table = (pg, brk) => `<w:tbl><w:tblPr><w:tblW w:w="${36 * COL}" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="0" w:type="dxa"/><w:right w:w="0" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${`<w:gridCol w:w="${COL}"/>`.repeat(36)}</w:tblGrid>${pg.rows.map((r, i) => `<w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="${T(r.h)}" w:hRule="atLeast"/></w:trPr>${r.cells.map((c, j) => cell(c, brk && !i && !j)).join('')}</w:tr>`).join('')}</w:tbl><w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/></w:rPr></w:pPr></w:p>`;
   const NS = `xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="${WET_R}" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"`;
   const cy = Math.round(0.5 * 914400), cx = Math.round(cy * WET_LOGO_R), pic = `<w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="1" name="Hive Engineering logo" descr="Hive Engineering"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="1" name="logo.png"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing>`;
   const sp = '<w:spacing w:before="0" w:after="0"/>', hc = (w, jc, x) => `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr><w:p><w:pPr>${sp}<w:jc w:val="${jc}"/></w:pPr>${x}</w:p></w:tc>`;
   const fld1 = k => ['begin', '', 'separate', '1', 'end'].map(x => `<w:r><w:rPr><w:sz w:val="14"/></w:rPr>${x === '' ? `<w:instrText xml:space="preserve"> ${k} </w:instrText>` : x === '1' ? '<w:t>1</w:t>' : `<w:fldChar w:fldCharType="${x}"/>`}</w:r>`).join(''), ft = t => `<w:r><w:rPr><w:sz w:val="14"/></w:rPr><w:t xml:space="preserve">${wetX(t)}</w:t></w:r>`;
-  const body = (d.points || []).flatMap(p => wetPages(d, p)).map((pg, i) => table(pg, i > 0)).join('');
-  return wetZip({'[Content_Types].xml': `${WET_XH}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/>${[['document', 'document.main'], ['styles', 'styles'], ['settings', 'settings'], ['header1', 'header'], ['footer1', 'footer']].map(([f, t]) => `<Override PartName="/word/${f}.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.${t}+xml"/>`).join('')}<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`,
+  const body = (d.points || []).flatMap(p => wetPages(d, p, PH[p.id])).map((pg, i) => table(pg, i > 0)).join('');
+  return wetZip({'[Content_Types].xml': `${WET_XH}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpg" ContentType="image/jpeg"/>${[['document', 'document.main'], ['styles', 'styles'], ['settings', 'settings'], ['header1', 'header'], ['footer1', 'footer']].map(([f, t]) => `<Override PartName="/word/${f}.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.${t}+xml"/>`).join('')}<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`,
     ...wetCore(n, 'word/document.xml'),
-    'word/_rels/document.xml.rels': `${WET_XH}<Relationships xmlns="${WET_PR}">${['styles', 'settings', 'header', 'footer'].map((x, i) => `<Relationship Id="rId${i + 1}" Type="${WET_R}/${x}" Target="${x}${i > 1 ? 1 : ''}.xml"/>`).join('')}</Relationships>`,
+    'word/_rels/document.xml.rels': `${WET_XH}<Relationships xmlns="${WET_PR}">${['styles', 'settings', 'header', 'footer'].map((x, i) => `<Relationship Id="rId${i + 1}" Type="${WET_R}/${x}" Target="${x}${i > 1 ? 1 : ''}.xml"/>`).join('')}${media.map((_, i) => `<Relationship Id="rIdP${i + 1}" Type="${WET_R}/image" Target="media/photo${i + 1}.jpg"/>`).join('')}</Relationships>`, ...Object.fromEntries(media.map((q, i) => [`word/media/photo${i + 1}.jpg`, q.bytes])),
     'word/_rels/header1.xml.rels': `${WET_XH}<Relationships xmlns="${WET_PR}"><Relationship Id="rId1" Type="${WET_R}/image" Target="media/logo.png"/></Relationships>`, 'word/media/logo.png': wetLogo(),
     'word/styles.xml': `${WET_XH}<w:styles ${NS}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:eastAsia="Arial" w:cs="Arial"/><w:sz w:val="16"/><w:szCs w:val="16"/><w:lang w:val="en-CA"/></w:rPr></w:rPrDefault><w:pPrDefault/></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>`,
     'word/settings.xml': `${WET_XH}<w:settings ${NS}><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>`,
@@ -3895,25 +3933,26 @@ function wetDocx(n) {
     'word/document.xml': `${WET_XH}<w:document ${NS}><w:body>${body}<w:sectPr><w:headerReference w:type="default" r:id="rId3"/><w:footerReference w:type="default" r:id="rId4"/><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1160" w:right="720" w:bottom="620" w:left="720" w:header="340" w:footer="320" w:gutter="0"/></w:sectPr></w:body></w:document>`});
 }
 
-function wetXlsx(n) {
+function wetXlsx(n, PH = {}) {
   const d = n.data, pts = d.points || [], fonts = ['<font><sz val="10"/><name val="Arial"/></font>'], borders = ['<border><left/><right/><top/><bottom/><diagonal/></border>'], xfs = ['<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'], idx = (l, x) => { let i = l.indexOf(x); if (i < 0) { i = l.length; l.push(x); } return i; };
   const sty = (o, L, R, T, B) => idx(xfs, `<xf numFmtId="0" fontId="${idx(fonts, `<font>${o.bold ? '<b/>' : ''}${o.ul ? '<u/>' : ''}<sz val="${o.s || 8}"/><name val="Arial"/></font>`)}" fillId="0" borderId="${idx(borders, `<border>${[['left', L], ['right', R], ['top', T], ['bottom', B]].map(([k, on]) => on ? `<${k} style="thin"><color auto="1"/></${k}>` : `<${k}/>`).join('')}<diagonal/></border>`)}" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="${o.al || 'left'}" vertical="${o.top ? 'top' : o.mid ? 'center' : 'bottom'}"${o.wrap ? ' wrapText="1"' : ''}/></xf>`);
   const A = i => i < 26 ? String.fromCharCode(65 + i) : 'A' + String.fromCharCode(39 + i), used = new Set();
   const name = p => { const b = (String(p.name || 'Point').replace(/[\\/?*[\]:]/g, '-').replace(/^'+|'+$/g, '').trim() || 'Point').slice(0, 27); let s = b, k = 2; while (used.has(s.toLowerCase())) s = `${b} (${k++})`; used.add(s.toLowerCase()); return s; };
   const names = pts.map(name), files = {}, H0 = 40;
   pts.forEach((p, si) => {
-    let r = 0, rows = '', brk = 0; const merges = [], pics = [];
+    let r = 0, rows = ''; const merges = [], pics = [], brks = [], imgs = [];
     const put = (cells, h) => { r++; let x = ''; cells.forEach(c => { const num = c.n && /^-?\d+(\.\d+)?$/.test(c.t) ? c.t : null; for (let i = c.a; i < c.b; i++) { const st = sty(c, c.L && i === c.a, c.R && i === c.b - 1, c.T, c.B || c.u); x += i === c.a && c.t ? (num != null ? `<c r="${A(i)}${r}" s="${st}"><v>${num}</v></c>` : `<c r="${A(i)}${r}" s="${st}" t="inlineStr"><is><t xml:space="preserve">${wetX(c.t)}</t></is></c>`) : `<c r="${A(i)}${r}" s="${st}"/>`; } if (c.b - c.a > 1) merges.push(`${A(c.a)}${r}:${A(c.b - 1)}${r}`); }); rows += `<row r="${r}" ht="${(+h).toFixed(1)}" customHeight="1">${x}</row>`; };
-    wetPages(d, p).forEach((pg, k) => { if (k) brk = r; pics.push(r); put([{a: 0, b: 30, t: '      ' + WET_TITLE, bold: 1, s: 11, al: 'center', mid: 1}, {a: 30, b: 36, t: ''}], H0); pg.rows.forEach(x => put(x.cells, x.need)); });
-    files[`xl/worksheets/sheet${si + 1}.xml`] = `${WET_XH}<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="${WET_R}"><sheetViews><sheetView showGridLines="0" workbookViewId="0"${si ? '' : ' tabSelected="1"'}/></sheetViews><sheetFormatPr defaultRowHeight="12.5"/><cols><col min="1" max="36" width="2.85546875" customWidth="1"/></cols><sheetData>${rows}</sheetData><mergeCells count="${merges.length}">${merges.map(m => `<mergeCell ref="${m}"/>`).join('')}</mergeCells><printOptions horizontalCentered="1"/><pageMargins left="0.45" right="0.45" top="0.4" bottom="0.55" header="0.3" footer="0.25"/><pageSetup paperSize="1" scale="91" orientation="portrait"/><headerFooter><oddFooter>&amp;L&amp;"Arial,Regular"&amp;7${wetX(WET_SRC).replace(/&/g, '&amp;')}&amp;R&amp;"Arial,Regular"&amp;7Page &amp;P of &amp;N</oddFooter></headerFooter><rowBreaks count="1" manualBreakCount="1"><brk id="${brk}" max="16383" man="1"/></rowBreaks><drawing r:id="rId1"/></worksheet>`;
+    wetPages(d, p, PH[p.id]).forEach((pg, k) => { if (k) brks.push(r); pics.push(r); put([{a: 0, b: 30, t: '      ' + WET_TITLE, bold: 1, s: 11, al: 'center', mid: 1}, {a: 30, b: 36, t: ''}], H0); pg.rows.forEach(x => { x.cells.forEach(c => { if (c.img) imgs.push({c, r}); }); put(x.cells, x.need); }); });
+    files[`xl/worksheets/sheet${si + 1}.xml`] = `${WET_XH}<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="${WET_R}"><sheetViews><sheetView showGridLines="0" workbookViewId="0"${si ? '' : ' tabSelected="1"'}/></sheetViews><sheetFormatPr defaultRowHeight="12.5"/><cols><col min="1" max="36" width="2.85546875" customWidth="1"/></cols><sheetData>${rows}</sheetData><mergeCells count="${merges.length}">${merges.map(m => `<mergeCell ref="${m}"/>`).join('')}</mergeCells><printOptions horizontalCentered="1"/><pageMargins left="0.45" right="0.45" top="0.4" bottom="0.55" header="0.3" footer="0.25"/><pageSetup paperSize="1" scale="91" orientation="portrait"/><headerFooter><oddFooter>&amp;L&amp;"Arial,Regular"&amp;7${wetX(WET_SRC).replace(/&/g, '&amp;')}&amp;R&amp;"Arial,Regular"&amp;7Page &amp;P of &amp;N</oddFooter></headerFooter><rowBreaks count="${brks.length}" manualBreakCount="${brks.length}">${brks.map(b => `<brk id="${b}" max="16383" man="1"/>`).join('')}</rowBreaks><drawing r:id="rId1"/></worksheet>`;
     files[`xl/worksheets/_rels/sheet${si + 1}.xml.rels`] = `${WET_XH}<Relationships xmlns="${WET_PR}"><Relationship Id="rId1" Type="${WET_R}/drawing" Target="../drawings/drawing${si + 1}.xml"/></Relationships>`;
-    files[`xl/drawings/_rels/drawing${si + 1}.xml.rels`] = `${WET_XH}<Relationships xmlns="${WET_PR}"><Relationship Id="rId1" Type="${WET_R}/image" Target="../media/logo.png"/></Relationships>`;
+    files[`xl/drawings/_rels/drawing${si + 1}.xml.rels`] = `${WET_XH}<Relationships xmlns="${WET_PR}"><Relationship Id="rId1" Type="${WET_R}/image" Target="../media/logo.png"/>${imgs.map((_, i) => `<Relationship Id="rId${i + 2}" Type="${WET_R}/image" Target="../media/photo${si + 1}_${i + 1}.jpg"/>`).join('')}</Relationships>`;
+    imgs.forEach((x, i) => { files[`xl/media/photo${si + 1}_${i + 1}.jpg`] = x.c.img.bytes; });
     const cy = Math.round(36 * 12700), cx = Math.round(cy * WET_LOGO_R);
-    files[`xl/drawings/drawing${si + 1}.xml`] = `${WET_XH}<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="${WET_R}">${pics.map((q, i) => `<xdr:oneCellAnchor><xdr:from><xdr:col>31</xdr:col><xdr:colOff>90000</xdr:colOff><xdr:row>${q}</xdr:row><xdr:rowOff>20000</xdr:rowOff></xdr:from><xdr:ext cx="${cx}" cy="${cy}"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="${i + 2}" name="Hive Engineering logo ${i + 1}" descr="Hive Engineering"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>`).join('')}</xdr:wsDr>`;
+    files[`xl/drawings/drawing${si + 1}.xml`] = `${WET_XH}<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="${WET_R}">${pics.map((q, i) => `<xdr:oneCellAnchor><xdr:from><xdr:col>31</xdr:col><xdr:colOff>90000</xdr:colOff><xdr:row>${q}</xdr:row><xdr:rowOff>20000</xdr:rowOff></xdr:from><xdr:ext cx="${cx}" cy="${cy}"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="${i + 2}" name="Hive Engineering logo ${i + 1}" descr="Hive Engineering"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>`).join('')}${imgs.map(({c, r: q}, i) => { const [w, h] = wetFit(c.img, 258, 262), left = (270 - w) / 2, col = Math.floor(left / 15); return `<xdr:oneCellAnchor><xdr:from><xdr:col>${c.a + col}</xdr:col><xdr:colOff>${Math.round((left - col * 15) * 12700)}</xdr:colOff><xdr:row>${q}</xdr:row><xdr:rowOff>${Math.round((272 - h) / 2 * 12700)}</xdr:rowOff></xdr:from><xdr:ext cx="${Math.round(w * 12700)}" cy="${Math.round(h * 12700)}"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="${50 + i}" name="Photo ${i + 1}" descr="Photo facing ${WET_DIR.find(y => y[0] === c.img.p.dir)[1].toLowerCase()}"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId${i + 2}"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${Math.round(w * 12700)}" cy="${Math.round(h * 12700)}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>`; }).join('')}</xdr:wsDr>`;
   });
   const sm = 'application/vnd.openxmlformats-officedocument.spreadsheetml.';
   Object.assign(files, wetCore(n, 'xl/workbook.xml'), {'xl/media/logo.png': wetLogo(),
-    '[Content_Types].xml': `${WET_XH}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/xl/workbook.xml" ContentType="${sm}sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="${sm}styles+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>${pts.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="${sm}worksheet+xml"/><Override PartName="/xl/drawings/drawing${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>`).join('')}</Types>`,
+    '[Content_Types].xml': `${WET_XH}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpg" ContentType="image/jpeg"/><Override PartName="/xl/workbook.xml" ContentType="${sm}sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="${sm}styles+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>${pts.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="${sm}worksheet+xml"/><Override PartName="/xl/drawings/drawing${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>`).join('')}</Types>`,
     'xl/workbook.xml': `${WET_XH}<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="${WET_R}"><sheets>${names.map((x, i) => `<sheet name="${wetX(x)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>`,
     'xl/_rels/workbook.xml.rels': `${WET_XH}<Relationships xmlns="${WET_PR}">${pts.map((_, i) => `<Relationship Id="rId${i + 1}" Type="${WET_R}/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId${pts.length + 1}" Type="${WET_R}/styles" Target="styles.xml"/></Relationships>`,
     'xl/styles.xml': `${WET_XH}<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="${fonts.length}">${fonts.join('')}</fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="${borders.length}">${borders.join('')}</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${xfs.length}">${xfs.join('')}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`});
@@ -3923,7 +3962,7 @@ function wetXlsx(n) {
 /* ---------- files and sending ---------- */
 const WET_MIME = {docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'};
 const wetName = (n, x) => `${(n.data.projectNo || 'Project').trim()} - ${n.data.date || today()} - Wetland Delineation Data Form.${x}`.replace(/[\\/:*?"<>|]/g, '-');
-async function wetFile(n, x) { if (!(n.data.points || []).length) throw new Error('Add a sampling point first.'); await ensureFflate(); return new Blob([x === 'xlsx' ? wetXlsx(n) : wetDocx(n)], {type: WET_MIME[x]}); }
+async function wetFile(n, x) { if (!(n.data.points || []).length) throw new Error('Add a sampling point first.'); await ensureFflate(); const ph = await wetPhotos(n); return new Blob([x === 'xlsx' ? wetXlsx(n, ph) : wetDocx(n, ph)], {type: WET_MIME[x]}); }
 async function wetFileAction(n, x) { toast(`Building the ${x === 'xlsx' ? 'Excel' : 'Word'} form…`, 2000); try { saveFile(await wetFile(n, x), wetName(n, x)); } catch (e) { console.error(e); toast(e.message || String(e), 6000); } }
 async function submitWet() {
   const pr = wetProblems(P); if (pr.length) { toast('Fill in the missing items first.'); return; }
