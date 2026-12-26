@@ -94,6 +94,16 @@ input:disabled,textarea:disabled,select:disabled{opacity:.85;background:transpar
 .ot button{border:0;background:none;color:inherit;font-weight:600;font-size:14px;cursor:pointer;height:36px;display:flex;align-items:center;gap:6px;padding:0 4px 0 9px;white-space:nowrap}.ot button.x{padding:0 9px 0 5px;font-size:13px;opacity:.7}.ot button.x:hover{opacity:1}
 .ot svg{width:18px;height:18px}.ot svg.wide{width:26px}.ot.on{background:var(--navy);color:#fff}
 @media(max-width:900px){.top{flex-wrap:wrap;row-gap:4px}.opent{order:9;flex:1 0 100%}}
+/* wetlands */
+.wyn{display:flex;justify-content:space-between;align-items:center;gap:6px 16px;flex-wrap:wrap;border-top:1px solid var(--line);padding:2px 0}.wynb{display:flex;gap:18px;font-weight:600}.wq{border-top:1px solid var(--line);padding:8px 0 2px}.wq p{margin:0}.wq .row{gap:4px 20px}
+.wnav{position:sticky;top:var(--hdr,56px);z-index:6;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;background:var(--bg);padding:8px 0;margin:4px 0}.wnav button{flex:none;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:20px;min-height:38px;padding:0 14px;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+#pform section.card>h2{margin-top:0}#pform section h3{margin:18px 0 6px}.wst{border-top:1px solid var(--line);padding:4px 0 12px}.wst h3{margin:10px 0 6px!important}.wplot,.wtot{display:flex;gap:8px;align-items:center;font-size:14px;font-weight:600}.wplot input{width:150px;margin:0;min-height:38px}.wtot input{width:84px}
+.wsp{display:grid;grid-template-columns:22px minmax(200px,1fr) 90px 128px 96px 42px;gap:8px;align-items:end;margin-bottom:8px}.wsp .no{align-self:center;color:var(--muted);font-size:14px}.wsp label,.wso label{font-size:12.5px;font-weight:600;color:var(--muted)}.wchk .chk input,.wq .chk input,.wynb input{flex:none}.wsp input,.wsp select,.wso input{padding-left:9px;padding-right:6px;color:var(--ink);margin:0;min-height:42px;width:100%}
+.wso{display:grid;grid-template-columns:80px 1fr 70px 1fr 70px 84px 74px 1fr 1.6fr 42px;gap:8px;align-items:end;margin-bottom:10px}
+@media(max-width:820px){.wsp{grid-template-columns:22px 1fr 1.55fr 1.15fr;padding-bottom:10px;border-bottom:1px dashed var(--line)}.wsp .nm{grid-column:2/4;grid-row:1}.wsp .no{grid-row:1}.wsp .btn{grid-column:4;grid-row:1;justify-self:end}.wst .wplot{margin-bottom:8px}.wsp label:nth-of-type(1){grid-column:2}.wso{grid-template-columns:repeat(6,1fr);border:1px solid var(--line);border-radius:10px;padding:10px}.wso label{grid-column:span 3}.wso .s-mc,.wso .s-rc{grid-column:span 4}.wso .s-mp,.wso .s-rp{grid-column:span 2}.wso .s-d,.wso .s-rm{grid-column:1/-1}.wso .btn{grid-column:-2/-1}}
+.wcalc{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:14px;padding:4px 0}[data-wc]{margin:0!important;width:92px!important;flex:none;min-height:40px;text-align:center;background:var(--light)}[data-wc].over{background:#fff6cf;border-color:var(--yellow);font-weight:700}
+.wpi{display:grid;grid-template-columns:1fr auto auto auto;gap:6px 10px;align-items:center;font-size:14px}.wpi b{font-size:12.5px;color:var(--muted)}.wchk{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:0 16px}.wchk.one{grid-template-columns:1fr}.wob{display:grid;grid-template-columns:minmax(0,1fr) 120px;gap:14px;align-items:end;border-top:1px solid var(--line)}.wob .wyn{border:0}.wob .f{margin:6px 0}@media(max-width:560px){.wob{grid-template-columns:1fr;gap:0}.wob .f{max-width:160px}}
+.steps .wadd{border-style:dashed}
 .hzsus{margin:2px 0 8px}.hzsus>summary{list-style:none;display:inline-flex;gap:8px;min-height:36px;align-items:center;font-weight:600;font-size:14px;color:var(--muted)}.hzsus>summary::-webkit-details-marker{display:none}
 .hzsus>summary::before{content:'+';width:22px;height:22px;border-radius:6px;border:1px solid var(--line);background:var(--field);color:var(--ink);display:grid;place-items:center;font-weight:700;line-height:1}.hzsus[open]>summary::before{content:'–'}
 .tile .chip{align-self:flex-start}
@@ -284,7 +294,7 @@ details>summary{cursor:pointer;font-weight:600;min-height:36px;display:flex;alig
 <script>
 {
 'use strict';
-const VERSION = '0.9.0';
+const VERSION = '0.10.0';
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -519,7 +529,7 @@ const Live = {
       const n = S.notes[item.id]; if (!n) { S.outbox = S.outbox.filter(o => o !== item); continue; }
       if (isObs(n) || isHaz(n) || isGn(n)) await this.uploadPhotos(n);
       const ext = item.ext || 'pdf', path = n.owner + '/' + n.id + '.' + ext;
-      const up = await this.sb.storage.from('hn-pdfs').upload(path, item.pdf, {upsert: true, contentType: ext === 'docx' ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' : 'application/pdf'}); if (up.error) throw up.error;
+      const up = await this.sb.storage.from('hn-pdfs').upload(path, item.pdf, {upsert: true, contentType: WET_MIME[ext] || 'application/pdf'}); if (up.error) throw up.error;
       n.pdf_path = path;
       await this.write(n);
       const r = await this.sb.functions.invoke('hn-submit', {body: {note_id: n.id}});
@@ -710,7 +720,7 @@ const ICONS = {
 };
 // [key, title, short name on the tab, start page ('' = coming later)]
 const SECS = [['safety', 'Safety', 'Safety', 'list'], ['esa', 'Phase I ESA', 'ESA', ''], ['hazmat', 'HazMat', 'HazMat', 'hazlist'], ['observation', 'Observation', 'Observation', 'obslist'], ['notes', 'General Notes', 'Notes', 'gnlist'],
-  ['wetlands', 'Wetlands', 'Wetlands', ''], ['water', 'Water Sampling', 'Water', ''], ['cd', 'C&D Monitoring', 'C&D', '']];
+  ['wetlands', 'Wetlands', 'Wetlands', 'wetlist'], ['water', 'Water Sampling', 'Water', ''], ['cd', 'C&D Monitoring', 'C&D', '']];
 function viewHome(app) {
   app.innerHTML = `<h1>Hi ${esc((S.me.full_name || '').split(' ')[0])}</h1><p class="lead">Choose a section.</p>
   <div class="secs">${SECS.map(([k, t, , v]) => `<button class="sec ${v ? '' : 'soon'}" data-sec="${k}" ${v ? `data-go="${v}"` : `data-act="soon" data-t="${esc(t)}" aria-label="${esc(t)}, coming later"`}>${ICONS[k]}<b>${esc(t)}</b></button>`).join('')}</div>
@@ -754,7 +764,7 @@ function newPlan(from) {
 /* ---------- plan editor ---------- */
 let P = null; // current note
 let saveT = null;
-function touch() { if (!P) return; P.updated_at = new Date().toISOString(); P.title = isObs(P) || isGn(P) ? P.data.location : isHaz(P) ? P.data.buildingName : P.data.title; P.project_no = P.data.projectNo; P._dirty = true; clearTimeout(saveT); saveT = setTimeout(async () => { await saveNotes(); topbar(); queueSync(2500); }, 500); }
+function touch() { if (!P) return; P.updated_at = new Date().toISOString(); P.title = isObs(P) || isGn(P) ? P.data.location : isHaz(P) ? P.data.buildingName : isWet(P) ? P.data.site : P.data.title; P.project_no = P.data.projectNo; P._dirty = true; clearTimeout(saveT); saveT = setTimeout(async () => { await saveNotes(); topbar(); queueSync(2500); }, 500); }
 const canEdit = n => n.owner === S.me.id && n.status === 'draft';
 function viewPlan(app) {
   P = S.notes[S.param];
@@ -762,6 +772,7 @@ function viewPlan(app) {
   if (isObs(P)) return viewObs(app);
   if (isHaz(P)) return viewHaz(app);
   if (isGn(P)) return viewGn(app);
+  if (isWet(P)) return viewWet(app);
   const step = Number(LS.get('step:' + P.id) || 1);
   const ed = canEdit(P);
   const [c, t] = noteLabel(P);
@@ -3550,6 +3561,383 @@ async function phlTurnStored(q) { // a turned page of notes becomes an upright p
 }
 async function phlForget(p) { try { await DB.set(phKey(p.id), undefined); } catch (e) {} if (PH_URL[p.id]) { URL.revokeObjectURL(PH_URL[p.id]); delete PH_URL[p.id]; } if (S.mode === 'live' && p.path && S.online) Live.sb.storage.from('hn-photos').remove([p.path]).catch(() => {}); }
 
+/* ================= WETLANDS – Wetland Delineation Data Form (Word / Excel) =================
+   d = project info + d.points[] (one tab and one two-page form per sampling point). The printed form is one 36-column grid
+   (wetPages) that both the Word and the Excel writer draw, so the two outputs always match. Everything is metric. */
+const isWet = n => n && n.section === 'wetlands';
+const WET_LOGO = 'data:image/png;base64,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', WET_LOGO_R = 1.5273; // width / height
+const WET_TITLE = 'WETLAND DELINEATION DATA FORM', WET_SRC = 'Adapted from U.S. Army Corps of Engineers form for Northeast-North Central Supplement for use in Nova Scotia (2011)';
+const WET_STR = [['tree', 'Tree Stratum', 5], ['sap', 'Sapling/Shrub Stratum', 5], ['herb', 'Herb Stratum', 10], ['vine', 'Woody Vine Stratum', 2]];
+const WET_ST = [['OBL', 1], ['FACW', 2], ['FAC', 3], ['FACU', 4], ['UPL', 5]];
+const WET_VI = [['rapid', 'Rapid Test for Hydrophytic Vegetation'], ['dom', 'Dominance Test is >50%'], ['prev', 'Prevalence Index is ≤3.0¹'], ['morph', 'Morphological Adaptations¹ (Provide supporting data in Remarks or on a separate sheet)'], ['prob', 'Problematic Hydrophytic Vegetation¹ (Explain)']];
+const WET_HS = [['A1', 'Histosol (A1)'], ['A2', 'Histic Epipedon (A2)'], ['A3', 'Black Histic (A3)'], ['A4', 'Hydrogen Sulfide (A4)'], ['A5', 'Stratified Layers (A5)'], ['A11', 'Depleted Below Dark Surface (A11)'], ['A12', 'Thick Dark Surface (A12)'], ['S1', 'Sandy Mucky Mineral (S1)'], ['S4', 'Sandy Gleyed Matrix (S4)'],
+  ['S5', 'Sandy Redox (S5)'], ['S8', 'Polyvalue Below Surface (S8)'], ['S9', 'Thin Dark Surface (S9)'], ['F2', 'Loamy Gleyed Matrix (F2)'], ['F3', 'Depleted Matrix (F3)'], ['F6', 'Redox Dark Surface (F6)'], ['F7', 'Depleted Dark Surface (F7)'], ['F8', 'Redox Depressions (F8)']];
+const WET_HP = [['A16', 'Coast Prairie Redox (A16)'], ['S3', '5 cm Mucky Peat or Peat (S3)'], ['F12', 'Iron-Manganese Masses (F12)'], ['F19', 'Piedmont Floodplain Soils (F19)'], ['TF2', 'Red Parent Material (TF2)'], ['other', 'Other (Explain in Remarks)']];
+const WET_H1 = [['A1', 'Surface Water (A1)'], ['A2', 'High Water Table (A2)'], ['A3', 'Saturation (A3)'], ['B1', 'Water Marks (B1)'], ['B2', 'Sediment Deposits (B2)'], ['B3', 'Drift Deposits (B3)'], ['B4', 'Algal Mat or Crust (B4)'], ['B5', 'Iron Deposits (B5)'], ['B7', 'Inundation Visible on Aerial Imagery (B7)'], ['B8', 'Sparsely Vegetated Concave Surface (B8)'],
+  ['B9', 'Water-Stained Leaves (B9)'], ['B13', 'Aquatic Fauna (B13)'], ['B15', 'Marl Deposits (B15)'], ['C1', 'Hydrogen Sulfide Odor (C1)'], ['C3', 'Oxidized Rhizospheres on Living Roots (C3)'], ['C4', 'Presence of Reduced Iron (C4)'], ['C6', 'Recent Iron Reduction in Tilled Soils (C6)'], ['C7', 'Thin Muck Surface (C7)'], ['other', 'Other (Explain in Remarks)']];
+const WET_H2 = [['B6', 'Surface Soil Cracks (B6)'], ['B10', 'Drainage Patterns (B10)'], ['B16', 'Moss Trim Lines (B16)'], ['C2', 'Dry-Season Water Table (C2)'], ['C9', 'Saturation Visible on Aerial Imagery (C9)'], ['D1', 'Stunted or Stressed Plants (D1)'], ['D2', 'Geomorphic Position (D2)'], ['D3', 'Shallow Aquitard (D3)'], ['D4', 'Microtopographic Relief (D4)'], ['D5', 'FAC-Neutral Test (D5)']];
+const WET_SOIL = [['d', 'Depth (cm)', ''], ['mc', 'Matrix color (moist)', ''], ['mp', 'Matrix %', ''], ['rc', 'Redox color (moist)', ''], ['rp', 'Redox %', ''], ['t', 'Type', ''], ['l', 'Loc', ''], ['tx', 'Texture', ''], ['rm', 'Remarks', '']];
+const WET_SITE = [['landform', 'Landform (hillslope, terrace, etc.)'], ['relief', 'Local relief (concave, convex, none)'], ['slope', 'Slope (%)'], ['wetType', 'Wetland type']];
+
+/* ---------- calculations (all can be typed over: pt.ov) ---------- */
+const wetN = v => { const m = /^\s*[<~≈]?\s*(\d+(?:[.,]\d+)?|[.,]\d+)/.exec(String(v == null ? '' : v)); return m ? parseFloat(m[1].replace(',', '.')) : null; };
+const wetF = (v, p = 1) => v == null || !isFinite(v) ? '' : String(+v.toFixed(p));
+const wetStat = s => { const t = String(s || '').toUpperCase().replace(/[^A-Z]/g, ''); return WET_ST.some(x => x[0] === t) ? t : ''; }; // FACW+ counts as FACW
+const wetUsed = r => ['n', 'c', 's', 'd'].some(k => String(r[k] || '').trim());
+function wetCalc(pt) {
+  const auto = {}, dom = {}, ov = pt.ov || {}, val = k => ov[k] != null ? ov[k] : auto[k], num = k => wetN(val(k)); let any = false, noStat = 0, noCov = 0; const D = [], sum = {};
+  for (const [k] of WET_STR) {
+    const rows = ((pt[k] || {}).rows || []), L = rows.map((r, i) => ({r, i, c: wetN(r.c)})).filter(x => x.c > 0), tot = L.reduce((a, x) => a + x.c, 0);
+    auto['t_' + k] = L.length ? wetF(tot) : '';
+    // 50/20 rule: most abundant species until they pass 50% of the stratum's cover (ties included), plus any with 20% or more
+    const S1 = L.slice().sort((a, b) => b.c - a.c); let run = 0, last = null; const on = new Set();
+    for (const x of S1) { if (run > tot / 2 && x.c !== last) break; on.add(x.i); run += x.c; last = x.c; }
+    L.forEach(x => { if (x.c >= tot * 0.2 - 1e-9) on.add(x.i); });
+    rows.forEach((r, i) => { if (!wetUsed(r)) return; const a = wetN(r.c) > 0 ? (on.has(i) ? 'Yes' : 'No') : '', v = r.d || a, st = wetStat(r.s); dom[k + i] = {auto: a, v}; if (v === 'Yes') D.push(st); if (wetN(r.c) > 0) { any = true; if (st) sum[st] = (sum[st] || 0) + wetN(r.c); else noStat++; } else noCov++; });
+  }
+  const A = D.filter(s => ['OBL', 'FACW', 'FAC'].includes(s)).length;
+  auto.A = D.length ? String(A) : ''; auto.B = D.length ? String(D.length) : ''; const a = num('A'), b = num('B'); auto.AB = b > 0 && a != null ? wetF(a / b * 100) + '%' : '';
+  const has = Object.keys(sum).length > 0;
+  WET_ST.forEach(([s, m]) => { auto['c' + s] = has ? wetF(sum[s] || 0) : ''; const c = num('c' + s); auto['m' + s] = c == null ? '' : wetF(c * m); });
+  const add = p => { const l = WET_ST.map(([s]) => num(p + s)).filter(x => x != null); return l.length ? l.reduce((x, y) => x + y, 0) : null; };
+  auto.TA = wetF(add('c')); auto.TB = wetF(add('m')); const ta = num('TA'), tb = num('TB'); auto.PI = ta > 0 && tb != null ? wetF(tb / ta, 2) : '';
+  const ab = wetN(val('AB')), pi = num('PI'), vi = {rapid: D.length > 0 && D.every(s => s === 'OBL' || s === 'FACW'), dom: ab != null && ab > 50, prev: pi != null && pi <= 3};
+  return {auto, val: k => { const v = val(k); return v == null ? '' : v; }, dom, vi, tick: k => (pt.vi || {})[k] != null ? !!pt.vi[k] : !!vi[k], noStat, noCov, any, domNoStat: D.filter(s => !s).length};
+}
+
+/* ---------- list, new, copy ---------- */
+function viewWetList(app) {
+  const tab = S.param || 'mine', all = Object.values(S.notes).filter(n => !n._deleted && isWet(n));
+  const sets = {mine: all.filter(n => n.owner === S.me.id), review: all.filter(n => n.pm === S.me.id && n.owner !== S.me.id), all}, list = (sets[tab] || sets.mine).sort((a, b) => (b.updated_at || '').localeCompare(a.updated_at || ''));
+  const q = (LS.get('wetq') || '').toLowerCase(), shown = list.filter(n => !q || [n.title, n.project_no, n.data && n.data.municipality, n.data && n.data.applicant, (staffById(n.owner) || {}).full_name].join(' ').toLowerCase().includes(q));
+  app.innerHTML = `<button class="btn sm" data-go="home">← Sections</button><div class="row" style="justify-content:space-between"><h1>Wetland delineations</h1><button class="btn pri" data-act="newwet">+ New delineation</button></div>
+  <div class="tabs"><button class="tab ${tab === 'mine' ? 'on' : ''}" data-go="wetlist" data-p="mine">My forms</button>
+  ${S.me.is_pm || isAdmin() ? `<button class="tab ${tab === 'review' ? 'on' : ''}" data-go="wetlist" data-p="review">Sent to me (${sets.review.filter(n => n.status === 'submitted').length})</button>` : ''}
+  ${isAdmin() ? `<button class="tab ${tab === 'all' ? 'on' : ''}" data-go="wetlist" data-p="all">All forms</button>` : ''}</div>
+  <input type="search" id="wq" placeholder="Search site, project number, municipality, person" value="${esc(LS.get('wetq') || '')}" style="max-width:420px">
+  <div class="list" style="margin-top:10px">${shown.length ? shown.map(n => { const [c, t] = noteLabel(n), o = staffById(n.owner), p = staffById(n.pm), d = n.data || {}, k = (d.points || []).length;
+    return `<button class="item" data-go="plan" data-p="${esc(n.id)}"><div class="grow"><div class="t">${esc(n.title || 'New wetland delineation')}${n.project_no ? ' · ' + esc(n.project_no) : ''}</div><div class="muted small">${d.date ? esc(obsDate(d.date)) + ' · ' : ''}${k} sampling point${k === 1 ? '' : 's'}${tab !== 'mine' && o ? ' · by ' + esc(o.full_name) : ''}${p ? ' · PM ' + esc(p.full_name) : ''} · ${fmtDT(n.updated_at)}</div>${n.email_error && n._queued ? `<div class="err small">${esc(n.email_error)}</div>` : ''}</div><span class="chip ${c}">${t}</span></button>`; }).join('')
+    : `<div class="empty">${tab === 'mine' ? 'No wetland delineations yet. Start with “New delineation”.' : 'Nothing here.'}</div>`}</div>`;
+  $('#wq').oninput = e => { LS.set('wetq', e.target.value); const pos = e.target.selectionStart; viewWetList(app); const i = $('#wq'); i.focus(); i.setSelectionRange(pos, pos); };
+}
+const wetPoint = name => ({id: uid(), name, site: {}, ov: {}, vi: {}, hs: {}, hi: {}, tree: {plot: '', rows: [{}]}, sap: {plot: '', rows: [{}]}, herb: {plot: '', rows: [{}]}, vine: {plot: '', rows: [{}]}, soil: [{}], sw: {}, wt: {}, sat: {}});
+function wetNextName(d) { const l = d.points || [], last = l.length ? l[l.length - 1].name || '' : '', m = /^(.*?)(\d+)$/.exec(last), used = new Set(l.map(p => p.name)); let k = m ? +m[2] + 1 : l.length + 1; const pre = m ? m[1] : 'SP', w = m ? m[2].length : 1; while (used.has(pre + String(k).padStart(w, '0'))) k++; return pre + String(k).padStart(w, '0'); }
+function newWet(from) {
+  const id = uid(), now = new Date().toISOString(), me = S.me, f = from ? clone(from.data) : {}, keep = k => (from ? f[k] : '') || '';
+  const data = {projectNo: keep('projectNo'), site: keep('site'), municipality: keep('municipality'), date: today(), applicant: keep('applicant'), investigators: keep('investigators') || me.full_name, affiliation: keep('affiliation') || 'Hive Engineering',
+    landform: keep('landform'), relief: keep('relief'), slope: keep('slope'), wetType: keep('wetType'), climatic: '', normal: '', dist: {}, prob: {}, fmt: keep('fmt') || LS.get('wetfmt') || 'docx', points: [wetPoint('SP1')]};
+  const n = {id, section: 'wetlands', kind: 'wetland_delineation', owner: me.id, pm: from ? from.pm : null, status: 'draft', title: data.site, project_no: data.projectNo, data, created_at: now, updated_at: now, _dirty: true, _local: true};
+  S.notes[id] = n; saveNotes(); LS.set('wtab:' + id, 'info'); go('plan', id);
+}
+function wetProblems(n) {
+  const d = n.data, out = [], t = v => String(v || '').trim();
+  if (!t(d.projectNo)) out.push(['info', 'Project #']); if (!t(d.site)) out.push(['info', 'Project/Site']); if (!d.date) out.push(['info', 'Sampling date']); if (!n.pm) out.push(['info', 'Project manager']); if (!t(d.investigators)) out.push(['info', 'Investigator(s)']);
+  if (!(d.points || []).length) out.push(['info', 'At least one sampling point']);
+  const seen = {}; (d.points || []).forEach((p, i) => { const k = t(p.name).toLowerCase(); if (!k) out.push([p.id, `A name for sampling point ${i + 1}`]); else if (seen[k]) out.push([p.id, `Two sampling points are called ${p.name}`]); seen[k] = 1; });
+  return out;
+}
+function wetWarnings(n) { // worth a look, but they don't stop the form
+  const d = n.data, out = [];
+  if (!d.climatic) out.push(['info', 'Climatic / hydrologic conditions typical: Yes or No']); if (!d.normal) out.push(['info', '“Normal Circumstances” present: Yes or No']);
+  for (const p of d.points || []) { const c = wetCalc(p), m = [['hv', 'Hydrophytic Vegetation'], ['hsp', 'Hydric Soil'], ['hw', 'Wetland Hydrology'], ['inWet', 'Within a Wetland']].filter(([k]) => !p[k]).map(x => x[1]);
+    if (m.length) out.push([p.id, `${p.name || 'Point'}: Yes or No for ${m.join(', ')}`]);
+    if (c.noStat) out.push([p.id, `${p.name || 'Point'}: ${c.noStat} species with no indicator status (left out of the Prevalence Index)`]);
+    if (c.noCov) out.push([p.id, `${p.name || 'Point'}: ${c.noCov} species with no % cover (left out of the calculations)`]); }
+  return out;
+}
+
+/* ---------- screens ---------- */
+const wetTab = n => { const t = LS.get('wtab:' + n.id) || 'info'; return t === 'info' || t === 'send' || (n.data.points || []).some(p => p.id === t) ? t : 'info'; };
+const wetYN = (path, v, label) => `<div class="wyn"><span>${label}</span><span class="wynb">${[['yes', 'Yes'], ['no', 'No']].map(([k, l]) => `<label class="chk"><input type="checkbox" data-wy="${path}" value="${k}" ${v === k ? 'checked' : ''}> ${l}</label>`).join('')}</span></div>`;
+const wetChk = (path, on, label, tag = '') => `<label class="chk"><input type="checkbox" data-wk="${path}" ${on ? 'checked' : ''}> <span>${label}${tag}</span></label>`;
+function viewWet(app) {
+  const n = P, d = n.data, ed = canEdit(n), [c, t] = noteLabel(n), tab = wetTab(n), i = (d.points || []).findIndex(p => p.id === tab);
+  app.innerHTML = `<div class="row" style="justify-content:space-between;align-items:flex-start"><div><button class="btn sm" data-go="wetlist">← Wetland delineations</button>
+    <h1>${esc(d.site || 'New wetland delineation')}</h1><div class="row small muted"><span class="chip ${c}">${t}</span>${d.projectNo ? esc(d.projectNo) + ' · ' : ''}${d.date ? esc(obsDate(d.date)) + ' · ' : ''}${esc((staffById(n.owner) || {}).full_name || '')}${n.submitted_at ? ' · submitted ' + fmtDT(n.submitted_at) : ''}${n.emailed_at ? ' · emailed' : ''}${n.reviewed_at ? ' · reviewed ' + fmtDT(n.reviewed_at) : ''}</div></div>
+    <div class="row">${wetActions(n)}</div></div>
+  ${!ed && n.status !== 'draft' ? `<div class="band small">This form has been submitted and is read-only.${n.owner === S.me.id && n.status === 'submitted' ? ' Use “Reopen to edit” to change it and send it again.' : ''}</div>` : ''}
+  <div class="steps" role="tablist"><button data-wt="info" class="${tab === 'info' ? 'on' : ''}">Project Info</button>${(d.points || []).map(p => `<button data-wt="${esc(p.id)}" class="${tab === p.id ? 'on' : ''}">${esc(p.name || 'Unnamed point')}</button>`).join('')}${ed ? '<button data-act="wetadd" class="wadd" aria-label="Add sampling point">+ Sampling point</button>' : ''}<button data-wt="send" class="${tab === 'send' ? 'on' : ''}">${ed ? 'Review &amp; send' : 'Summary'}</button></div>
+  <form id="pform" onsubmit="return false">${tab === 'info' ? wetInfo(n, ed) : tab === 'send' ? wetSend(n, ed) : wetPointPage(n, ed, i)}</form>`;
+  if (!ed) $$('#pform input,#pform select,#pform textarea').forEach(x => { if (!x.matches('[data-keep]')) x.disabled = true; });
+  $$('#pform textarea').forEach(autoGrow); if (i >= 0) wetRefresh();
+  const st = $('.steps'), on = $('.steps .on'); if (on && st.scrollWidth > st.clientWidth) st.scrollLeft += on.getBoundingClientRect().left - st.getBoundingClientRect().left - 40;
+}
+function wetActions(n) {
+  const out = [];
+  if (n.pm === S.me.id && n.status === 'submitted') out.push('<button class="btn go" data-act="reviewed">Mark reviewed</button>');
+  if (n.owner === S.me.id && n.status === 'submitted' && !n._queued) out.push('<button class="btn" data-act="reopen">Reopen to edit</button>');
+  out.push('<button class="btn" data-act="wetword">Word</button><button class="btn" data-act="wetexcel">Excel</button><button class="btn" data-act="dupwet">Copy to new form</button>');
+  if ((n.owner === S.me.id && n.status === 'draft') || isAdmin()) out.push('<button class="btn warn" data-act="delplan">Delete</button>');
+  return out.join('');
+}
+function wetInfo(n, ed) {
+  const d = n.data, first = (d.points || [])[0];
+  return `<div class="card"><h2 style="margin-top:0">Project Info</h2><div class="grid2">
+   ${fld('Project #', 'projectNo', d.projectNo, {req: 1})}
+   <label class="f">Project manager (reviewer) <span class="req">*</span><select data-pm>${['<option value="">Choose…</option>', ...pms().map(s => `<option value="${esc(s.id)}" ${s.id === n.pm ? 'selected' : ''}>${esc(s.full_name)}</option>`)].join('')}</select></label>
+   ${fld('Project/Site', 'site', d.site, {req: 1})}${fld('Municipality/County', 'municipality', d.municipality)}
+   ${fld('Applicant/Owner', 'applicant', d.applicant)}<label class="f">Sampling date <span class="req">*</span><input type="date" data-f="date" value="${esc(d.date || '')}"></label>
+   <label class="f">Investigator(s) <span class="req">*</span><input type="text" data-f="investigators" value="${esc(d.investigators || '')}">${ed ? `<select data-wetper style="margin-top:6px;min-height:36px"><option value="">+ Add a Hive person…</option>${S.staff.filter(s => s.active !== false).map(s => `<option value="${esc(s.id)}">${esc(s.full_name)}</option>`).join('')}</select>` : ''}</label>
+   ${fld('Affiliation', 'affiliation', d.affiliation)}
+   ${WET_SITE.map(([k, l]) => fld(l, k, d[k])).join('')}</div></div>
+  <div class="card"><h2 style="margin-top:0">Site conditions</h2>
+   ${wetYN('climatic', d.climatic, 'Are climatic / hydrologic conditions on the site typical for this time of year? <span class="muted small">(If no, explain in Remarks.)</span>')}
+   <div class="wq"><p>Are any of these significantly disturbed?</p><div class="row">${[['veg', 'Vegetation'], ['soil', 'Soil'], ['hyd', 'Hydrology']].map(([k, l]) => wetChk('dist.' + k, (d.dist || {})[k], l)).join('')}</div></div>
+   ${wetYN('normal', d.normal, 'Are “Normal Circumstances” present?')}
+   <div class="wq"><p>Are any of these naturally problematic? <span class="muted small">(If needed, explain any answers in Remarks.)</span></p><div class="row">${[['veg', 'Vegetation'], ['soil', 'Soil'], ['hyd', 'Hydrology']].map(([k, l]) => wetChk('prob.' + k, (d.prob || {})[k], l)).join('')}</div></div>
+   <p class="small muted">These details print at the top of the form for every sampling point.</p></div>
+  <div class="row" style="justify-content:flex-end">${first ? `<button type="button" class="btn pri" data-wt="${esc(first.id)}">Next: ${esc(first.name || 'sampling point')} →</button>` : ''}</div>`;
+}
+const wetCalcIn = (k, label) => `<input type="text" inputmode="decimal" data-wc="${k}" aria-label="${esc(label)}">`;
+function wetPointPage(n, ed, i) {
+  const d = n.data, p = d.points[i], b = `points.${i}.`, v = x => esc(x == null ? '' : x), ta = (k, label, ph) => `<label class="f">${label}<textarea data-f="${b}${k}" rows="3" placeholder="${esc(ph || '')}">${v(p[k])}</textarea></label>`;
+  const nav = [['sum', 'Summary'], ['veg', 'Vegetation'], ['soil', 'Soil'], ['hyd', 'Hydrology'], ['obs', 'Field Observations']];
+  const spp = k => (p[k].rows || []).map((r, j) => `<div class="wsp"><span class="no">${j + 1}</span><input type="text" class="nm" data-f="${b}${k}.rows.${j}.n" data-wn="${k}.${j}" list="wetspp" value="${v(r.n)}" placeholder="Scientific name" aria-label="Species" autocapitalize="sentences" spellcheck="false">
+     <label>% cover<input type="text" inputmode="decimal" data-f="${b}${k}.rows.${j}.c" value="${v(r.c)}"></label><label>Dominant?<select data-f="${b}${k}.rows.${j}.d" data-wd="${k}${j}"><option value="">Auto</option><option ${r.d === 'Yes' ? 'selected' : ''}>Yes</option><option ${r.d === 'No' ? 'selected' : ''}>No</option></select></label><label>Status<input type="text" data-f="${b}${k}.rows.${j}.s" list="wetst" value="${v(r.s)}" autocapitalize="characters" spellcheck="false"></label>
+     ${ed ? `<button type="button" class="btn sm warn" data-act="wetrowdel" data-t="${k}" data-i="${j}" aria-label="Remove species">✕</button>` : ''}</div>`).join('');
+  const obs = (k, l) => `<div class="wob">${wetYN(b + k + '.p', (p[k] || {}).p, l)}<label class="f">Depth (cm)<input type="text" inputmode="decimal" data-f="${b}${k}.d" value="${v((p[k] || {}).d)}"></label></div>`;
+  const other = WET_SITE.some(([k]) => (p.site || {})[k]);
+  return `<datalist id="wetst">${WET_ST.map(x => `<option value="${x[0]}">`).join('')}<option value="NI"></datalist><datalist id="wetspp">${[...wetSpecies().keys()].map(x => `<option value="${esc(x)}">`).join('')}</datalist>
+  <div class="card"><div class="row" style="justify-content:space-between;align-items:flex-end"><label class="f" style="margin:0;max-width:260px">Sampling point<input type="text" data-f="${b}name" data-wname value="${v(p.name)}"></label>${ed ? `<button type="button" class="btn sm warn" data-act="wetptdel">Remove point</button>` : ''}</div>
+   <details class="small" ${other ? 'open' : ''} style="margin-top:8px"><summary>Landform, slope or wetland type different here?</summary><p class="muted" style="margin:4px 0">Leave blank to print what is on Project Info.</p><div class="grid2">${WET_SITE.map(([k, l]) => `<label class="f">${esc(l)}<input type="text" data-f="${b}site.${k}" value="${v((p.site || {})[k])}" placeholder="${v(d[k])}"></label>`).join('')}</div></details></div>
+  <nav class="wnav" aria-label="Parts of the form">${nav.map(([k, l]) => `<button type="button" data-wj="${k}">${l}</button>`).join('')}</nav>
+  <section class="card" id="w-sum"><h2>Summary of Findings</h2><p class="small muted">Attach a site map showing sampling point locations, transects and important features.</p>
+   ${wetYN(b + 'hv', p.hv, 'Hydrophytic Vegetation Present?')}${wetYN(b + 'hsp', p.hsp, 'Hydric Soil Present?')}${wetYN(b + 'hw', p.hw, 'Wetland Hydrology Present?')}${wetYN(b + 'inWet', p.inWet, '<b>Is the Sampled Area within a Wetland?</b>')}
+   <label class="f" style="margin-top:10px">If yes, optional Wetland Site ID<input type="text" data-f="${b}siteId" value="${v(p.siteId)}"></label>${ta('sumRem', 'Remarks', 'Explain alternative procedures here or in a separate report.')}</section>
+  <section class="card" id="w-veg"><h2>Vegetation</h2><p class="small muted">Use scientific names. Totals, dominance and both tests fill in as you type; type over any of them to change it, or clear it to go back to the calculated value.</p>
+   ${WET_STR.map(([k, l]) => `<div class="wst"><div class="row" style="justify-content:space-between;gap:8px"><h3>${l}</h3><label class="wplot">Plot size (m)<input type="text" data-f="${b}${k}.plot" value="${v(p[k].plot)}" placeholder="e.g. 10 m radius"></label></div>${spp(k)}<div class="row" style="justify-content:space-between">${ed ? `<button type="button" class="btn sm" data-act="wetrowadd" data-t="${k}">+ Add species</button>` : '<span></span>'}<label class="wtot">Total cover (%)${wetCalcIn('t_' + k, l + ' total cover')}</label></div></div>`).join('')}
+   <div class="grid2"><div><h3>Dominance Test worksheet</h3>
+    ${[['A', 'Number of dominant species that are OBL, FACW, or FAC (A)'], ['B', 'Total number of dominant species across all strata (B)'], ['AB', 'Percent of dominant species that are OBL, FACW, or FAC (A/B)']].map(([k, l]) => `<label class="wcalc"><span>${l}</span>${wetCalcIn(k, l)}</label>`).join('')}</div>
+   <div><h3>Prevalence Index worksheet</h3><div class="wpi"><b></b><b>Total % cover of</b><b></b><b>Multiply by</b>${WET_ST.map(([s, m]) => `<span>${s} species</span>${wetCalcIn('c' + s, s + ' total cover')}<span>× ${m} =</span>${wetCalcIn('m' + s, s + ' times ' + m)}`).join('')}<span>Column totals</span>${wetCalcIn('TA', 'Column total A')}<span>(A)&nbsp;(B)</span>${wetCalcIn('TB', 'Column total B')}</div><label class="wcalc"><span>Prevalence Index = B/A</span>${wetCalcIn('PI', 'Prevalence Index')}</label></div></div>
+   <p class="small" id="wetnote"></p>
+   <h3>Hydrophytic Vegetation Indicators</h3><div class="wchk one">${WET_VI.map(([k, l]) => `<label class="chk"><input type="checkbox" data-wvi="${k}"> <span>${esc(l)}</span></label>`).join('')}</div>
+   <p class="small muted">The first three are ticked from the worksheets; tap to change. ¹Indicators of hydric soil and wetland hydrology must be present, unless disturbed or problematic.</p>
+   ${wetYN(b + 'hv', p.hv, '<b>Hydrophytic Vegetation Present?</b>')}${ta('vegRem', 'Remarks', 'Include photo numbers here or on a separate sheet.')}</section>
+  <section class="card" id="w-soil"><h2>Soil</h2><h3>Profile Description</h3><p class="small muted">Describe to the depth needed to document the indicator or confirm the absence of indicators. Depths in cm.</p>
+   ${(p.soil || []).map((r, j) => `<div class="wso">${WET_SOIL.map(([k, l, ph]) => `<label class="s-${k}">${esc(l)}<input type="text" data-f="${b}soil.${j}.${k}" value="${v(r[k])}" placeholder="${esc(ph)}" ${/^.p$/.test(k) ? 'inputmode="decimal"' : ''}></label>`).join('')}${ed ? `<button type="button" class="btn sm warn" data-act="wetrowdel" data-t="soil" data-i="${j}" aria-label="Remove layer">✕</button>` : ''}</div>`).join('')}
+   ${ed ? '<button type="button" class="btn sm" data-act="wetrowadd" data-t="soil">+ Add layer</button>' : ''}
+   <p class="small muted">Type: C=Concentration, D=Depletion, RM=Reduced Matrix, CS=Covered or Coated Sand Grains. Location: PL=Pore Lining, M=Matrix.</p>
+   <h3>Hydric Soil Indicators</h3><div class="wchk">${WET_HS.map(([k, l]) => wetChk(`${b}hs.${k}`, (p.hs || {})[k], esc(l))).join('')}</div>
+   <h3>Indicators for Problematic Hydric Soils³</h3><div class="wchk">${WET_HP.map(([k, l]) => wetChk(`${b}hs.p${k}`, (p.hs || {})['p' + k], esc(l))).join('')}</div>
+   <p class="small muted">³Indicators of hydrophytic vegetation and wetland hydrology must be present, unless disturbed or problematic.</p>
+   <h3>Restrictive Layer (if observed)</h3><div class="grid2"><label class="f">Type<input type="text" data-f="${b}rType" value="${v(p.rType)}"></label><label class="f">Depth (cm)<input type="text" inputmode="decimal" data-f="${b}rDepth" value="${v(p.rDepth)}"></label></div>
+   ${wetYN(b + 'hsp', p.hsp, '<b>Hydric Soil Present?</b>')}${ta('soilRem', 'Remarks')}</section>
+  <section class="card" id="w-hyd"><h2>Hydrology</h2><h3>Primary Indicators</h3><p class="small muted">Minimum of one is required; check all that apply.</p><div class="wchk">${WET_H1.map(([k, l]) => wetChk(`${b}hi.${k}`, (p.hi || {})[k], esc(l))).join('')}</div>
+   <h3>Secondary Indicators</h3><p class="small muted">Minimum of two required.</p><div class="wchk">${WET_H2.map(([k, l]) => wetChk(`${b}hi.s${k}`, (p.hi || {})['s' + k], esc(l))).join('')}</div></section>
+  <section class="card" id="w-obs"><h2>Field Observations</h2>${obs('sw', 'Surface Water Present?')}${obs('wt', 'Water Table Present?')}${obs('sat', 'Saturation Present? <span class="muted small">(includes capillary fringe)</span>')}
+   ${wetYN(b + 'hw', p.hw, '<b>Wetland Hydrology Present?</b>')}${ta('rec', 'Describe Recorded Data, if available', 'Stream gauge, monitoring well, aerial photos, previous inspections')}${ta('hydRem', 'Remarks')}</section>
+  <div class="row" style="justify-content:space-between"><button type="button" class="btn" data-wt="${i ? esc(d.points[i - 1].id) : 'info'}">← ${i ? esc(d.points[i - 1].name || 'Previous') : 'Project Info'}</button><div class="row">${ed ? '<button type="button" class="btn" data-act="wetadd">+ Sampling point</button>' : ''}<button type="button" class="btn pri" data-wt="${d.points[i + 1] ? esc(d.points[i + 1].id) : 'send'}">Next: ${d.points[i + 1] ? esc(d.points[i + 1].name || 'next point') : ed ? 'review &amp; send' : 'summary'} →</button></div></div>`;
+}
+// species already typed in any wetland form on this device, with the last status used, so names and statuses don't have to be typed twice
+function wetSpecies() { const m = new Map(); Object.values(S.notes).filter(n => isWet(n) && !n._deleted).forEach(n => (n.data.points || []).forEach(p => WET_STR.forEach(([k]) => ((p[k] || {}).rows || []).forEach(r => { const x = String(r.n || '').trim(); if (x && (wetStat(r.s) || !m.has(x))) m.set(x, wetStat(r.s) ? r.s : ''); })))); return m; }
+const wetCur = () => P && isWet(P) ? (P.data.points || []).find(p => p.id === wetTab(P)) : null;
+function wetRefresh() { // put the calculated values into the page without redrawing it
+  const p = wetCur(); if (!p) return; const c = wetCalc(p);
+  $$('#pform [data-wc]').forEach(i => { const k = i.dataset.wc, o = (p.ov || {})[k] != null; if (i !== document.activeElement) i.value = c.val(k); i.classList.toggle('over', o); i.title = o ? `Typed in. Calculated: ${c.auto[k] || 'nothing yet'}` : 'Calculated'; });
+  $$('#pform [data-wd]').forEach(s => { const x = c.dom[s.dataset.wd]; s.options[0].textContent = x && x.auto ? `${x.auto} (auto)` : 'Auto'; });
+  $$('#pform [data-wvi]').forEach(i => { i.checked = c.tick(i.dataset.wvi); });
+  const m = []; if (c.noStat) m.push(`${c.noStat} species ha${c.noStat > 1 ? 've' : 's'} no indicator status and ${c.noStat > 1 ? 'are' : 'is'} left out of the Prevalence Index.`); if (c.noCov) m.push(`${c.noCov} species ha${c.noCov > 1 ? 've' : 's'} no % cover.`);
+  const w = $('#wetnote'); if (w) { w.textContent = m.join(' '); w.style.display = m.length ? '' : 'none'; }
+}
+function wetSend(n, ed) {
+  const d = n.data, pr = wetProblems(n), wa = wetWarnings(n), pm = staffById(n.pm), list = mailList('wetlands'), li = (c, m) => ([k, t]) => `<li class="${c}">${m} ${esc(t)} <button type="button" class="btn sm" data-wt="${esc(k)}">Go there</button></li>`;
+  return `<div class="grid2"><div class="card"><h2 style="margin-top:0">${ed ? 'Before you send' : 'Summary'}</h2>
+    ${ed ? (pr.length ? `<ul class="check">${pr.map(li('no', '✕')).join('')}</ul>` : '<p style="color:#3c7d16;font-weight:700">✓ Everything needed is filled in.</p>') : ''}
+    ${ed && wa.length ? `<p class="small" style="margin-bottom:0"><b>Still blank</b> (you can send it anyway)</p><ul class="check small">${wa.map(li('', '')).join('')}</ul>` : ''}
+    <p class="small">${(d.points || []).length} sampling point${(d.points || []).length === 1 ? '' : 's'}: ${(d.points || []).map(p => `${esc(p.name || 'unnamed')}${p.inWet ? ` (${p.inWet === 'yes' ? 'wetland' : 'not wetland'})` : ''}`).join(', ')}</p></div>
+   <div class="card"><h2 style="margin-top:0">Finished form</h2><p class="small">Two pages for each sampling point, laid out like the paper form.</p><div class="row"><button type="button" class="btn" data-act="wetword" data-keep>Open in Word</button><button type="button" class="btn" data-act="wetexcel" data-keep>Open in Excel</button></div>
+    <div class="f" style="margin-top:12px">Attach to the email as<div class="row">${[['docx', 'Word'], ['xlsx', 'Excel']].map(([k, l]) => `<label class="chk"><input type="radio" name="wetfmt" data-f="fmt" data-wfmt value="${k}" ${(d.fmt || 'docx') === k ? 'checked' : ''}> ${l}</label>`).join('')}</div></div></div></div>
+   <div class="card"><h2 style="margin-top:0">Send to</h2><p><b>${pm ? esc(pm.full_name) : 'No project manager chosen'}</b>${pm ? `<br><span class="muted">${esc(pm.email)}</span>` : ''}</p>${list.length ? `<p class="small"><b>Also sent to:</b> ${list.map(esc).join(', ')}</p>` : ''}
+    <p class="muted small">The form is emailed to the PM, with a copy to you${list.length ? ' and the wetlands email list' : ''}. If you are offline it waits on this device and sends itself when you are back online.</p></div>
+   ${ed ? `<div class="sticky-actions"><button type="button" class="btn pri" data-act="wetsubmit" ${pr.length ? 'disabled' : ''}>Submit to PM</button></div>` : ''}`;
+}
+
+/* ---------- events ---------- */
+document.addEventListener('input', e => {
+  const t = e.target; if (!P || !isWet(P) || S.view !== 'plan' || !t.closest('#pform')) return; const p = wetCur();
+  if (t.dataset.wc && p) { p.ov = p.ov || {}; if (t.value.trim()) p.ov[t.dataset.wc] = t.value; else delete p.ov[t.dataset.wc]; touch(); }
+  if (t.matches('[data-wname]')) { const b = $('.steps .on'); if (b) b.textContent = t.value || 'Unnamed point'; }
+  if (t.dataset.f === 'site') $('h1').textContent = t.value || 'New wetland delineation';
+  if (p && t.type !== 'checkbox') wetRefresh(); // ticks are saved by the change event first
+});
+document.addEventListener('focusout', e => { if (e.target.dataset && e.target.dataset.wc && P && isWet(P)) setTimeout(() => { if (S.view === 'plan') wetRefresh(); }, 0); });
+document.addEventListener('change', e => {
+  const t = e.target; if (!P || !isWet(P) || S.view !== 'plan' || !t.closest('#pform')) return; const p = wetCur();
+  if (t.dataset.wy) { setPath(P.data, t.dataset.wy, t.checked ? t.value : ''); touch(); const v = t.checked ? t.value : ''; $$(`#pform [data-wy="${t.dataset.wy}"]`).forEach(x => { x.checked = x.value === v; }); }
+  else if (t.dataset.wk) { setPath(P.data, t.dataset.wk, t.checked); touch(); }
+  else if (t.dataset.wvi && p) { p.vi = p.vi || {}; p.vi[t.dataset.wvi] = t.checked; touch(); }
+  else if (t.dataset.wn && p) { const [k, j] = t.dataset.wn.split('.'), r = p[k].rows[+j], known = wetSpecies().get(String(r.n || '').trim()); if (known && !String(r.s || '').trim()) { r.s = known; const s = $(`#pform [data-f$=".${k}.rows.${j}.s"]`); if (s) s.value = known; touch(); } }
+  else if (t.matches('[data-wetper]') && t.value) { const s = staffById(t.value), cur = (P.data.investigators || '').trim(); if (s && !cur.includes(s.full_name)) { P.data.investigators = (cur ? cur + ', ' : '') + s.full_name; touch(); } render(); }
+  if (t.matches('[data-wfmt]')) LS.set('wetfmt', t.value);
+  if (p) wetRefresh();
+});
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-wt]'); if (t && P && isWet(P)) { LS.set('wtab:' + P.id, t.dataset.wt); render(); scrollTo(0, 0); return; }
+  const j = e.target.closest('[data-wj]'); if (j) { const s = $('#w-' + j.dataset.wj); if (s) scrollTo({top: s.getBoundingClientRect().top + scrollY - $('#top').offsetHeight - $('.wnav').offsetHeight - 10, behavior: 'smooth'}); }
+});
+async function wetClick(act, a, i) {
+  const again = () => { touch(); const y = scrollY; render(); scrollTo(0, y); };
+  switch (act) {
+    case 'newwet': newWet(); return true;
+    case 'dupwet': newWet(P); toast('Copied the project details. Sampling points were cleared.'); return true;
+    case 'wetadd': { const p = wetPoint(wetNextName(P.data)); const last = (P.data.points || []).slice(-1)[0]; if (last) WET_STR.forEach(([k]) => { p[k].plot = last[k].plot || ''; }); (P.data.points = P.data.points || []).push(p); LS.set('wtab:' + P.id, p.id); touch(); render(); scrollTo(0, 0); return true; }
+    case 'wetptdel': { const id = wetTab(P), p = wetCur(); if (!p || !await ask('Remove sampling point?', `Remove ${p.name || 'this point'} and everything recorded for it?`, 'Remove', 1)) return true; P.data.points = P.data.points.filter(x => x.id !== id); LS.set('wtab:' + P.id, (P.data.points[0] || {}).id || 'info'); touch(); render(); scrollTo(0, 0); return true; }
+    case 'wetrowadd': { const p = wetCur(), k = a.dataset.t; (k === 'soil' ? p.soil : p[k].rows).push({}); again(); const l = $$(k === 'soil' ? '.wso .s-d input' : `[data-wn^="${k}."]`).pop(); if (l) l.focus({preventScroll: true}); return true; }
+    case 'wetrowdel': { const k = a.dataset.t, get = () => { const p = wetCur(); return k === 'soil' ? p.soil : p[k].rows; }, r = get()[i]; if (Object.values(r || {}).some(x => String(x || '').trim()) && !await ask(k === 'soil' ? 'Remove layer?' : 'Remove species?', `Remove ${k === 'soil' ? 'this layer' : r.n ? '“' + r.n + '”' : 'this row'}?`, 'Remove', 1)) return true; const L = get(), at = L.indexOf(r); if (at >= 0) L.splice(at, 1); if (!L.length) L.push({}); again(); return true; }
+    case 'wetword': wetFileAction(P, 'docx'); return true;
+    case 'wetexcel': wetFileAction(P, 'xlsx'); return true;
+    case 'wetsubmit': submitWet(); return true;
+  }
+  return false;
+}
+
+/* ---------- the printed form: rows of cells on a 36-column grid (36 × 15 pt = 7.5 in) ----------
+   cell = {a, b (columns a…b-1), t text, n number?, s size, bold, al, u (line under), wrap, L R T B (box lines)} */
+const WX = (on, l) => `${on ? '☒' : '☐'} ${l}`, WYN = v => `${WX(v === 'yes', 'Yes')}    ${WX(v === 'no', 'No')}`;
+function wetPages(d, p) {
+  const C = wetCalc(p), tx = v => String(v == null ? '' : v).replace(/\r/g, '').trim(), site = k => tx((p.site || {})[k]) || tx(d[k]);
+  const c = (a, b, t, o = {}) => ({a, b, t: tx(t), ...o}), f = (a, m, b, l, v, o = {}) => [c(a, m, l, o), c(m, b, v, {u: 1, wrap: 1})], B = {bold: 1};
+  const page = () => ({rows: [], boxes: []}), p1 = page(), p2 = page(); let P0 = p1;
+  const row = (cells, h = 12.5) => { P0.rows.push({h, cells: cells.flat(3)}); return P0.rows.length - 1; }, box = (r0, r1, a = 0, b = 36) => P0.boxes.push({r0, r1, a, b}), gap = (h = 4) => row([], h);
+  const rem = (label, v, h = 34) => { const r = row([c(0, 36, `${label}${tx(v) ? '  ' + tx(v) : ''}`, {wrap: 1, top: 1, pre: 1})], h); box(r, r); };
+  row([f(0, 4, 16, 'Project/Site:', [tx(d.site), tx(d.projectNo) && `(${tx(d.projectNo)})`].filter(Boolean).join(' ')), f(16, 22, 28, 'Municipality/County:', d.municipality), f(28, 32, 36, 'Sampling Date:', d.date)], 14);
+  row([f(0, 5, 24, 'Applicant/Owner:', d.applicant), f(24, 29, 36, 'Sampling Point:', p.name)], 14);
+  row([f(0, 4, 20, 'Investigator(s):', d.investigators), f(20, 23, 36, 'Affiliation:', d.affiliation)], 14);
+  row([f(0, 10, 19, 'Landform (hillslope, terrace, etc.):', site('landform')), f(19, 30, 36, 'Local relief (concave, convex, none):', site('relief'))], 14);
+  row([f(0, 3, 8, 'Slope (%):', site('slope')), f(8, 12, 36, 'Wetland Type:', site('wetType'))], 14);
+  const three = o => `Are ${WX(o && o.veg, 'Vegetation')},  ${WX(o && o.soil, 'Soil')},  or ${WX(o && o.hyd, 'Hydrology')}`;
+  row([c(0, 36, `Are climatic / hydrologic conditions on the site typical for this time of year?   ${WYN(d.climatic)}    (If no, explain in Remarks.)`)], 14);
+  row([c(0, 20, three(d.dist) + '  significantly disturbed?'), c(20, 36, `Are “Normal Circumstances” present?   ${WYN(d.normal)}`)], 14);
+  row([c(0, 20, three(d.prob) + '  naturally problematic?'), c(20, 36, '(If needed, explain any answers in Remarks.)')], 14);
+  row([c(0, 36, 'SUMMARY OF FINDINGS – Attach site map showing sampling point locations, transects, important features, etc.', {bold: 1, s: 8.5})], 16);
+  let r = row([c(0, 10, 'Hydrophytic Vegetation Present?'), c(10, 17, WYN(p.hv)), c(17, 28, 'Is the Sampled Area within a Wetland?', B), c(28, 36, WYN(p.inWet), B)]);
+  row([c(0, 10, 'Hydric Soil Present?'), c(10, 17, WYN(p.hsp)), c(17, 36, '')]);
+  let q = row([c(0, 10, 'Wetland Hydrology Present?'), c(10, 17, WYN(p.hw)), f(17, 26, 36, 'If yes, optional Wetland Site ID:', p.siteId)], 13); box(r, q, 0, 17); box(r, q, 17, 36);
+  rem('Remarks: (Explain alternative procedures here or in a separate report.)', p.sumRem, 30);
+  row([c(0, 36, 'VEGETATION – Use scientific names of plants.', {bold: 1, s: 8.5})], 16);
+  // left: the strata; right: the worksheets
+  const L = [], R = [], num = (a, b, v) => c(a, b, v, {u: 1, al: 'center', n: 1});
+  for (const [k, l, min] of WET_STR) {
+    const S1 = p[k] || {}, rows = (S1.rows || []).map((x, i) => [x, i]).filter(([x]) => wetUsed(x)); while (rows.length < min) rows.push([{}, -1]);
+    L.push([[c(0, 13, `${l}   (Plot size: ${tx(S1.plot) || '__________'})`, {ul: 1, s: 7.5}), ...(k === 'tree' ? [c(13, 16, 'Absolute % Cover', {al: 'center', s: 6.5, wrap: 1}), c(16, 19, 'Dominant Species?', {al: 'center', s: 6.5, wrap: 1}), c(19, 22, 'Indicator Status', {al: 'center', s: 6.5, wrap: 1})] : [])], k === 'tree' ? 19 : 12.5]);
+    rows.forEach(([x, i], j) => L.push([[c(0, 1, `${j + 1}.`, {s: j > 8 ? 7 : 8}), c(1, 13, x.n, {u: 1, wrap: 1}), num(13, 16, x.c), c(16, 19, i < 0 ? '' : (C.dom[k + i] || {}).v, {u: 1, al: 'center'}), c(19, 22, x.s, {u: 1, al: 'center'})], 12]));
+    L.push([[num(13, 16, C.val('t_' + k)), c(16, 22, '= Total Cover')], 12.5]);
+  }
+  const rl = (t, o) => R.push([c(22, 36, t, o)]), rv = (t, k, s) => R.push([c(22, 31, t), num(31, 34, C.val(k)), c(34, 36, s)]), lines = [];
+  rl('Dominance Test worksheet:', B); rl('Number of Dominant Species'); rv('That Are OBL, FACW, or FAC:', 'A', '(A)'); rl('Total Number of Dominant'); rv('Species Across All Strata:', 'B', '(B)'); rl('Percent of Dominant Species'); rv('That Are OBL, FACW, or FAC:', 'AB', '(A/B)');
+  lines.push(R.length); rl('Prevalence Index worksheet:', B); R.push([c(22, 29, 'Total % Cover of:', {al: 'center'}), c(29, 36, 'Multiply by:', {al: 'center'})]);
+  WET_ST.forEach(([s, m]) => R.push([c(22, 26, s + ' species'), num(26, 29, C.val('c' + s)), c(29, 31, `x ${m} =`, {al: 'center'}), num(31, 34, C.val('m' + s))]));
+  R.push([c(22, 26, 'Column Totals:'), num(26, 29, C.val('TA')), c(29, 31, '(A)', {al: 'center'}), num(31, 34, C.val('TB')), c(34, 36, '(B)')]); R.push([c(22, 31, 'Prevalence Index = B/A =', {al: 'right'}), num(31, 34, C.val('PI'))]);
+  lines.push(R.length); rl('Hydrophytic Vegetation Indicators:', B); const vt = {morph: ['Morphological Adaptations¹ (Provide supporting', 'data in Remarks or on a separate sheet)']};
+  WET_VI.forEach(([k, l]) => { const x = vt[k] || [l]; rl(WX(C.tick(k), x[0])); if (x[1]) rl('      ' + x[1], {pre: 1}); });
+  rl('¹Indicators of hydric soil and wetland hydrology must', {s: 7}); rl('be present, unless disturbed or problematic.', {s: 7}); rl('');
+  lines.push(R.length); rl('Hydrophytic', B); rl('Vegetation', B); R.push([c(22, 27, 'Present?', B), c(27, 36, WYN(p.hv), B)]);
+  const r0 = P0.rows.length, len = Math.max(L.length, R.length); for (let i = 0; i < len; i++) row([(L[i] || [[]])[0], R[i] || []], (L[i] || [0, 12])[1]);
+  box(r0, r0 + len - 1, 0, 22); lines.unshift(0); lines.forEach((s, i) => box(r0 + s, r0 + (i + 1 < lines.length ? lines[i + 1] : len) - 1, 22, 36));
+  rem('Remarks: (Include photo numbers here or on a separate sheet.)', p.vegRem, 30);
+  // page 2
+  P0 = p2; row([c(0, 25, 'SOIL', {bold: 1, s: 9}), f(25, 30, 36, 'Sampling Point:', p.name)], 15);
+  r = row([c(0, 36, 'Profile Description: (Describe to the depth needed to document the indicator or confirm the absence of indicators.)', B)], 13);
+  const SC = [['d', 0, 3], ['mc', 3, 8], ['mp', 8, 10], ['rc', 10, 15], ['rp', 15, 17], ['t', 17, 19], ['l', 19, 21], ['tx', 21, 26], ['rm', 26, 36]], H = {al: 'center'};
+  row([c(0, 3, 'Depth', H), c(3, 10, 'Matrix', {...H, u: 1}), c(10, 21, 'Redox Features', {...H, u: 1})]); row(SC.map(([k, a, b]) => c(a, b, {d: '(cm)', mc: 'Color (moist)', mp: '%', rc: 'Color (moist)', rp: '%', t: 'Type¹', l: 'Loc²', tx: 'Texture', rm: 'Remarks'}[k], {...H, u: 1})));
+  const so = (p.soil || []).filter(x => WET_SOIL.some(([k]) => tx(x[k]))); while (so.length < 7) so.push({}); so.forEach(x => row(SC.map(([k, a, b]) => c(a, b, x[k], {u: 1, wrap: 1, al: k === 'rm' || k === 'tx' ? 'left' : 'center', n: k === 'mp' || k === 'rp'})), 14));
+  q = row([c(0, 24, '¹Type: C=Concentration, D=Depletion, RM=Reduced Matrix, CS=Covered or Coated Sand Grains.', {s: 7}), c(24, 36, '²Location: PL=Pore Lining, M=Matrix.', {s: 7})]); box(r, q);
+  r = row([c(0, 24, 'Hydric Soil Indicators:', B), c(24, 36, 'Indicators for Problematic Hydric Soils³:', B)], 13);
+  const hs = p.hs || {}; for (let i = 0; i < 9; i++) row([[WET_HS[i], 0, 12, ''], [WET_HS[i + 9], 12, 24, ''], [WET_HP[i], 24, 36, 'p']].filter(x => x[0]).map(([x, a, b, pre]) => c(a, b, WX(hs[pre + x[0]], x[1]))), 12.5);
+  q = row([c(0, 36, '³Indicators of hydrophytic vegetation and wetland hydrology must be present, unless disturbed or problematic.', {s: 7})]); box(r, q);
+  r = row([c(0, 21, 'Restrictive Layer (if observed):', B)]); row([f(1, 4, 20, 'Type:', p.rType)], 13); q = row([f(1, 5, 20, 'Depth (cm):', p.rDepth), c(21, 28, 'Hydric Soil Present?', B), c(28, 36, WYN(p.hsp), B)], 14); box(r, q, 0, 21); box(r, q, 21, 36);
+  rem('Remarks:', p.soilRem, 40);
+  row([c(0, 36, 'HYDROLOGY', {bold: 1, s: 9})], 17);
+  r = row([c(0, 24, 'Wetland Hydrology Indicators:', B), c(24, 36, 'Secondary Indicators (minimum of two required)', {ul: 1})], 13); const hi = p.hi || {};
+  row([c(0, 24, 'Primary Indicators (minimum of one is required; check all that apply)', {ul: 1}), c(24, 36, WX(hi['s' + WET_H2[0][0]], WET_H2[0][1]))], 12.5);
+  for (let i = 0; i < 10; i++) row([[WET_H1[i], 0, 12, ''], [WET_H1[i + 10], 12, 24, ''], [WET_H2[i + 1], 24, 36, 's']].filter(x => x[0]).map(([x, a, b, pre]) => c(a, b, WX(hi[pre + x[0]], x[1]))), 12.5); q = P0.rows.length - 1; box(r, q);
+  r = row([c(0, 23, 'Field Observations:', B)]); const fo = (l, o = {}) => [c(0, 7, l), c(7, 13, WYN(o.p)), f(13, 17, 22, 'Depth (cm):', o.d)];
+  row([fo('Surface Water Present?', p.sw)], 13); row([fo('Water Table Present?', p.wt)], 13); row([fo('Saturation Present?', p.sat), c(23, 31, 'Wetland Hydrology Present?', {bold: 1, s: 7.5}), c(31, 36, WYN(p.hw), B)], 13); q = row([c(0, 23, '(includes capillary fringe)', {s: 7})], 11); box(r, q, 0, 23); box(r, q, 23, 36);
+  rem('Describe Recorded Data (stream gauge, monitoring well, aerial photos, previous inspections), if available:', p.rec, 26); rem('Remarks:', p.hydRem, 44);
+  return [p1, p2].map(wetLay);
+}
+function wetLay(pg) { // fill the gaps, and give every cell the lines of the boxes it touches
+  const cuts = pg.rows.map(() => new Set([0, 36])); pg.boxes.forEach(b => { for (let r = b.r0; r <= b.r1; r++) { cuts[r].add(b.a); cuts[r].add(b.b); } });
+  pg.rows.forEach((row, r) => { const L = row.cells.slice().sort((x, y) => x.a - y.a), out = []; let at = 0; const fill = to => { const cs = [...cuts[r]].filter(x => x > at && x < to).sort((x, y) => x - y).concat(to); for (const x of cs) if (x > at) { out.push({a: at, b: x, t: ''}); at = x; } };
+    L.forEach(c => { if (c.a > at) fill(c.a); out.push(c); at = c.b; }); if (at < 36) fill(36); row.cells = out;
+    out.forEach(c => { pg.boxes.forEach(b => { if (r < b.r0 || r > b.r1 || c.a < b.a || c.b > b.b) return; if (c.a === b.a) c.L = 1; if (c.b === b.b) c.R = 1; if (r === b.r0) c.T = 1; if (r === b.r1) c.B = 1; }); });
+    // height for text that wraps (about 0.5 of the size per letter)
+    row.need = Math.max(row.h, ...out.filter(c => c.wrap && c.t).map(c => { const s = c.s || 8, per = Math.max(3, Math.floor(((c.b - c.a) * 15 - 4) / (s * 0.53))); return c.t.split('\n').reduce((a, x) => a + Math.max(1, Math.ceil(x.length / per)), 0) * (s * 1.22) + 3; })); });
+  return pg;
+}
+const wetX = s => String(s == null ? '' : s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const wetLogo = () => Uint8Array.from(atob(WET_LOGO.split(',')[1]), ch => ch.charCodeAt(0));
+const WET_R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships', WET_PR = 'http://schemas.openxmlformats.org/package/2006/relationships', WET_XH = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+const wetCore = (n, app) => ({'docProps/core.xml': `${WET_XH}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${wetX(`Wetland Delineation Data Form – ${n.data.site || ''}`)}</dc:title><dc:creator>${wetX((staffById(n.owner) || {}).full_name || 'Hive Engineering')}</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${new Date().toISOString().slice(0, 19)}Z</dcterms:created></cp:coreProperties>`,
+  '_rels/.rels': `${WET_XH}<Relationships xmlns="${WET_PR}"><Relationship Id="rId1" Type="${WET_R}/officeDocument" Target="${app}"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>`});
+const wetZip = files => { const o = {}; for (const k in files) o[k] = typeof files[k] === 'string' ? fflate.strToU8(files[k]) : files[k]; return fflate.zipSync(o, {level: 6}); };
+
+function wetDocx(n) {
+  const d = n.data, T = v => Math.round(v * 20), COL = 300;
+  const run = (t, s, o = {}) => t.split('\n').map((x, i) => `${i ? '<w:r><w:br/></w:r>' : ''}${x.split(/([☒☐])/).filter(Boolean).map(y => { const bx = /^[☒☐]$/.test(y); return `<w:r><w:rPr>${bx ? '<w:rFonts w:ascii="MS Gothic" w:eastAsia="MS Gothic" w:hAnsi="MS Gothic" w:cs="Segoe UI Symbol" w:hint="eastAsia"/>' : ''}${o.bold ? '<w:b/>' : ''}${o.ul && !bx ? '<w:u w:val="single"/>' : ''}<w:sz w:val="${Math.round(s * 2)}"/></w:rPr><w:t xml:space="preserve">${wetX(y)}</w:t></w:r>`; }).join('')}`).join('');
+  const cell = (c, first) => { const line = (k, on) => on ? `<w:${k} w:val="single" w:sz="6" w:space="0" w:color="000000"/>` : '', s = c.s || 8;
+    let body; if (c.ul && /^(.*?)(\s{3}\(Plot size: )(.*)$/.test(c.t)) { const m = /^(.*?)(\s{3}\(Plot size: )(.*)$/.exec(c.t); body = run(m[1], s, {ul: 1}) + run(m[2] + m[3], s); } else body = c.t ? run(c.t, s, c) : '';
+    return `<w:tc><w:tcPr><w:tcW w:w="${(c.b - c.a) * COL}" w:type="dxa"/>${c.b - c.a > 1 ? `<w:gridSpan w:val="${c.b - c.a}"/>` : ''}<w:tcBorders>${line('top', c.T)}${line('left', c.L)}${line('bottom', c.B || c.u)}${line('right', c.R)}</w:tcBorders>${c.wrap || c.t.length > 60 ? '' : '<w:noWrap/>'}<w:tcMar><w:left w:w="${c.L ? 60 : 30}" w:type="dxa"/><w:right w:w="20" w:type="dxa"/></w:tcMar><w:vAlign w:val="${c.top ? 'top' : 'bottom'}"/></w:tcPr><w:p><w:pPr>${first ? '<w:pageBreakBefore/>' : ''}<w:spacing w:before="0" w:after="0"/>${c.al && c.al !== 'left' ? `<w:jc w:val="${c.al}"/>` : ''}<w:rPr><w:sz w:val="${Math.round(s * 2)}"/></w:rPr></w:pPr>${body}</w:p></w:tc>`; };
+  const table = (pg, brk) => `<w:tbl><w:tblPr><w:tblW w:w="${36 * COL}" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="0" w:type="dxa"/><w:right w:w="0" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${`<w:gridCol w:w="${COL}"/>`.repeat(36)}</w:tblGrid>${pg.rows.map((r, i) => `<w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="${T(r.h)}" w:hRule="atLeast"/></w:trPr>${r.cells.map((c, j) => cell(c, brk && !i && !j)).join('')}</w:tr>`).join('')}</w:tbl><w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/></w:rPr></w:pPr></w:p>`;
+  const NS = `xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="${WET_R}" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"`;
+  const cy = Math.round(0.5 * 914400), cx = Math.round(cy * WET_LOGO_R), pic = `<w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="1" name="Hive Engineering logo" descr="Hive Engineering"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="1" name="logo.png"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing>`;
+  const sp = '<w:spacing w:before="0" w:after="0"/>', hc = (w, jc, x) => `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr><w:p><w:pPr>${sp}<w:jc w:val="${jc}"/></w:pPr>${x}</w:p></w:tc>`;
+  const fld1 = k => ['begin', '', 'separate', '1', 'end'].map(x => `<w:r><w:rPr><w:sz w:val="14"/></w:rPr>${x === '' ? `<w:instrText xml:space="preserve"> ${k} </w:instrText>` : x === '1' ? '<w:t>1</w:t>' : `<w:fldChar w:fldCharType="${x}"/>`}</w:r>`).join(''), ft = t => `<w:r><w:rPr><w:sz w:val="14"/></w:rPr><w:t xml:space="preserve">${wetX(t)}</w:t></w:r>`;
+  const body = (d.points || []).flatMap(p => wetPages(d, p)).map((pg, i) => table(pg, i > 0)).join('');
+  return wetZip({'[Content_Types].xml': `${WET_XH}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/>${[['document', 'document.main'], ['styles', 'styles'], ['settings', 'settings'], ['header1', 'header'], ['footer1', 'footer']].map(([f, t]) => `<Override PartName="/word/${f}.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.${t}+xml"/>`).join('')}<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`,
+    ...wetCore(n, 'word/document.xml'),
+    'word/_rels/document.xml.rels': `${WET_XH}<Relationships xmlns="${WET_PR}">${['styles', 'settings', 'header', 'footer'].map((x, i) => `<Relationship Id="rId${i + 1}" Type="${WET_R}/${x}" Target="${x}${i > 1 ? 1 : ''}.xml"/>`).join('')}</Relationships>`,
+    'word/_rels/header1.xml.rels': `${WET_XH}<Relationships xmlns="${WET_PR}"><Relationship Id="rId1" Type="${WET_R}/image" Target="media/logo.png"/></Relationships>`, 'word/media/logo.png': wetLogo(),
+    'word/styles.xml': `${WET_XH}<w:styles ${NS}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:eastAsia="Arial" w:cs="Arial"/><w:sz w:val="16"/><w:szCs w:val="16"/><w:lang w:val="en-CA"/></w:rPr></w:rPrDefault><w:pPrDefault/></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>`,
+    'word/settings.xml': `${WET_XH}<w:settings ${NS}><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>`,
+    'word/header1.xml': `${WET_XH}<w:hdr ${NS}><w:tbl><w:tblPr><w:tblW w:w="10800" w:type="dxa"/><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid><w:gridCol w:w="1900"/><w:gridCol w:w="7000"/><w:gridCol w:w="1900"/></w:tblGrid><w:tr>${hc(1900, 'left', '')}${hc(7000, 'center', `<w:r><w:rPr><w:b/><w:sz w:val="22"/></w:rPr><w:t>${WET_TITLE}</w:t></w:r>`)}${hc(1900, 'right', `<w:r>${pic}</w:r>`)}</w:tr></w:tbl><w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="40" w:lineRule="exact"/></w:pPr></w:p></w:hdr>`,
+    'word/footer1.xml': `${WET_XH}<w:ftr ${NS}><w:p><w:pPr><w:tabs><w:tab w:val="right" w:pos="10800"/></w:tabs>${sp}</w:pPr>${ft(WET_SRC)}<w:r><w:tab/></w:r>${ft('Page ')}${fld1('PAGE')}${ft(' of ')}${fld1('NUMPAGES')}</w:p></w:ftr>`,
+    'word/document.xml': `${WET_XH}<w:document ${NS}><w:body>${body}<w:sectPr><w:headerReference w:type="default" r:id="rId3"/><w:footerReference w:type="default" r:id="rId4"/><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1160" w:right="720" w:bottom="620" w:left="720" w:header="340" w:footer="320" w:gutter="0"/></w:sectPr></w:body></w:document>`});
+}
+
+function wetXlsx(n) {
+  const d = n.data, pts = d.points || [], fonts = ['<font><sz val="10"/><name val="Arial"/></font>'], borders = ['<border><left/><right/><top/><bottom/><diagonal/></border>'], xfs = ['<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'], idx = (l, x) => { let i = l.indexOf(x); if (i < 0) { i = l.length; l.push(x); } return i; };
+  const sty = (o, L, R, T, B) => idx(xfs, `<xf numFmtId="0" fontId="${idx(fonts, `<font>${o.bold ? '<b/>' : ''}${o.ul ? '<u/>' : ''}<sz val="${o.s || 8}"/><name val="Arial"/></font>`)}" fillId="0" borderId="${idx(borders, `<border>${[['left', L], ['right', R], ['top', T], ['bottom', B]].map(([k, on]) => on ? `<${k} style="thin"><color auto="1"/></${k}>` : `<${k}/>`).join('')}<diagonal/></border>`)}" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="${o.al || 'left'}" vertical="${o.top ? 'top' : o.mid ? 'center' : 'bottom'}"${o.wrap ? ' wrapText="1"' : ''}/></xf>`);
+  const A = i => i < 26 ? String.fromCharCode(65 + i) : 'A' + String.fromCharCode(39 + i), used = new Set();
+  const name = p => { const b = (String(p.name || 'Point').replace(/[\\/?*[\]:]/g, '-').replace(/^'+|'+$/g, '').trim() || 'Point').slice(0, 27); let s = b, k = 2; while (used.has(s.toLowerCase())) s = `${b} (${k++})`; used.add(s.toLowerCase()); return s; };
+  const names = pts.map(name), files = {}, H0 = 40;
+  pts.forEach((p, si) => {
+    let r = 0, rows = '', brk = 0; const merges = [], pics = [];
+    const put = (cells, h) => { r++; let x = ''; cells.forEach(c => { const num = c.n && /^-?\d+(\.\d+)?$/.test(c.t) ? c.t : null; for (let i = c.a; i < c.b; i++) { const st = sty(c, c.L && i === c.a, c.R && i === c.b - 1, c.T, c.B || c.u); x += i === c.a && c.t ? (num != null ? `<c r="${A(i)}${r}" s="${st}"><v>${num}</v></c>` : `<c r="${A(i)}${r}" s="${st}" t="inlineStr"><is><t xml:space="preserve">${wetX(c.t)}</t></is></c>`) : `<c r="${A(i)}${r}" s="${st}"/>`; } if (c.b - c.a > 1) merges.push(`${A(c.a)}${r}:${A(c.b - 1)}${r}`); }); rows += `<row r="${r}" ht="${(+h).toFixed(1)}" customHeight="1">${x}</row>`; };
+    wetPages(d, p).forEach((pg, k) => { if (k) brk = r; pics.push(r); put([{a: 0, b: 30, t: '      ' + WET_TITLE, bold: 1, s: 11, al: 'center', mid: 1}, {a: 30, b: 36, t: ''}], H0); pg.rows.forEach(x => put(x.cells, x.need)); });
+    files[`xl/worksheets/sheet${si + 1}.xml`] = `${WET_XH}<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="${WET_R}"><sheetViews><sheetView showGridLines="0" workbookViewId="0"${si ? '' : ' tabSelected="1"'}/></sheetViews><sheetFormatPr defaultRowHeight="12.5"/><cols><col min="1" max="36" width="2.85546875" customWidth="1"/></cols><sheetData>${rows}</sheetData><mergeCells count="${merges.length}">${merges.map(m => `<mergeCell ref="${m}"/>`).join('')}</mergeCells><printOptions horizontalCentered="1"/><pageMargins left="0.45" right="0.45" top="0.4" bottom="0.55" header="0.3" footer="0.25"/><pageSetup paperSize="1" scale="91" orientation="portrait"/><headerFooter><oddFooter>&amp;L&amp;"Arial,Regular"&amp;7${wetX(WET_SRC).replace(/&/g, '&amp;')}&amp;R&amp;"Arial,Regular"&amp;7Page &amp;P of &amp;N</oddFooter></headerFooter><rowBreaks count="1" manualBreakCount="1"><brk id="${brk}" max="16383" man="1"/></rowBreaks><drawing r:id="rId1"/></worksheet>`;
+    files[`xl/worksheets/_rels/sheet${si + 1}.xml.rels`] = `${WET_XH}<Relationships xmlns="${WET_PR}"><Relationship Id="rId1" Type="${WET_R}/drawing" Target="../drawings/drawing${si + 1}.xml"/></Relationships>`;
+    files[`xl/drawings/_rels/drawing${si + 1}.xml.rels`] = `${WET_XH}<Relationships xmlns="${WET_PR}"><Relationship Id="rId1" Type="${WET_R}/image" Target="../media/logo.png"/></Relationships>`;
+    const cy = Math.round(36 * 12700), cx = Math.round(cy * WET_LOGO_R);
+    files[`xl/drawings/drawing${si + 1}.xml`] = `${WET_XH}<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="${WET_R}">${pics.map((q, i) => `<xdr:oneCellAnchor><xdr:from><xdr:col>31</xdr:col><xdr:colOff>90000</xdr:colOff><xdr:row>${q}</xdr:row><xdr:rowOff>20000</xdr:rowOff></xdr:from><xdr:ext cx="${cx}" cy="${cy}"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="${i + 2}" name="Hive Engineering logo ${i + 1}" descr="Hive Engineering"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>`).join('')}</xdr:wsDr>`;
+  });
+  const sm = 'application/vnd.openxmlformats-officedocument.spreadsheetml.';
+  Object.assign(files, wetCore(n, 'xl/workbook.xml'), {'xl/media/logo.png': wetLogo(),
+    '[Content_Types].xml': `${WET_XH}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/xl/workbook.xml" ContentType="${sm}sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="${sm}styles+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>${pts.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="${sm}worksheet+xml"/><Override PartName="/xl/drawings/drawing${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>`).join('')}</Types>`,
+    'xl/workbook.xml': `${WET_XH}<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="${WET_R}"><sheets>${names.map((x, i) => `<sheet name="${wetX(x)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>`,
+    'xl/_rels/workbook.xml.rels': `${WET_XH}<Relationships xmlns="${WET_PR}">${pts.map((_, i) => `<Relationship Id="rId${i + 1}" Type="${WET_R}/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId${pts.length + 1}" Type="${WET_R}/styles" Target="styles.xml"/></Relationships>`,
+    'xl/styles.xml': `${WET_XH}<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="${fonts.length}">${fonts.join('')}</fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="${borders.length}">${borders.join('')}</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${xfs.length}">${xfs.join('')}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`});
+  return wetZip(files);
+}
+
+/* ---------- files and sending ---------- */
+const WET_MIME = {docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'};
+const wetName = (n, x) => `${(n.data.projectNo || 'Project').trim()} - ${n.data.date || today()} - Wetland Delineation Data Form.${x}`.replace(/[\\/:*?"<>|]/g, '-');
+async function wetFile(n, x) { if (!(n.data.points || []).length) throw new Error('Add a sampling point first.'); await ensureFflate(); return new Blob([x === 'xlsx' ? wetXlsx(n) : wetDocx(n)], {type: WET_MIME[x]}); }
+async function wetFileAction(n, x) { toast(`Building the ${x === 'xlsx' ? 'Excel' : 'Word'} form…`, 2000); try { saveFile(await wetFile(n, x), wetName(n, x)); } catch (e) { console.error(e); toast(e.message || String(e), 6000); } }
+async function submitWet() {
+  const pr = wetProblems(P); if (pr.length) { toast('Fill in the missing items first.'); return; }
+  const pm = staffById(P.pm), list = mailList('wetlands'), x = P.data.fmt === 'xlsx' ? 'xlsx' : 'docx', w = x === 'xlsx' ? 'Excel' : 'Word';
+  if (!await ask('Submit wetland delineation?', `The ${w} form will be emailed to ${pm.full_name} (${pm.email}), with a copy to you${list.length ? ' and ' + list.length + ' other' + (list.length > 1 ? 's' : '') : ''}. You won’t be able to edit it unless you reopen it.`, 'Submit')) return;
+  let blob; try { blob = await wetFile(P, x); } catch (e) { toast(e.message || String(e), 6000); return; }
+  P.status = 'submitted'; P.submitted_at = new Date().toISOString(); P.data.submittedBy = S.me.id; P.email_error = null; touch();
+  if (S.mode === 'demo') { P._dirty = false; await saveNotes(); render(); const n = P, m = modal(`<div class="mhead"><h2>Email that would be sent</h2><button class="iconbtn" data-x aria-label="Close">✕</button></div><div class="band small">Demo mode – nothing was sent. With the server set up this goes out automatically.</div><p><b>To:</b> ${esc(pm.full_name)} &lt;${esc(pm.email)}&gt;<br><b>Subject:</b> ${esc(n.data.site)} - ${esc(n.data.projectNo)} - Wetland Delineation Data Form</p><p><b>Attachment:</b> ${esc(wetName(n, x))}</p><div class="row"><button class="btn pri" id="dl">Download the ${w} form</button><button class="btn" data-x>Close</button></div>`, 'narrow'); $('#dl', m).onclick = () => saveFile(blob, wetName(n, x)); m.addEventListener('click', e => { if (e.target.closest('[data-x]')) closeModal(); }); return; }
+  P._queued = true; S.outbox = S.outbox.filter(o => o.id !== P.id); S.outbox.push({id: P.id, pdf: blob, ext: x});
+  await DB.set(key('outbox'), S.outbox); await saveNotes(); render();
+  if (S.online) { toast('Sending…'); await sync(); const n = S.notes[P.id]; toast(n && !n._queued ? 'Submitted and emailed to ' + pm.full_name : 'Saved. It will retry sending.', 5000); render(); }
+  else toast('You are offline. The form is saved and will send itself when you are back online.', 5000);
+}
+
 /* ---------- library (PC editable table) ---------- */
 let LIB = null; // working copy
 const libFilled = x => !!(x.name.trim() || (x.desc || '').trim() || (x.control || '').trim());
@@ -3888,7 +4276,7 @@ function inviteInfo(s) {
   m.addEventListener('click', e => { if (e.target.closest('[data-x]')) closeModal(); });
 }
 /* ---------- default email lists: who always gets a copy of each section's reports ---------- */
-const MAIL_SECTIONS = [['safety', 'Safety plans'], ['esa', 'Phase I ESA'], ['hazmat', 'HazMat'], ['observation', 'Observation reports'], ['notes', 'General notes']];
+const MAIL_SECTIONS = [['safety', 'Safety plans'], ['esa', 'Phase I ESA'], ['hazmat', 'HazMat'], ['observation', 'Observation reports'], ['notes', 'General notes'], ['wetlands', 'Wetland delineations']];
 const EMAIL_RE = /^[^\s@,;<>]+@[^\s@,;<>]+\.[a-z]{2,}$/i;
 const parseEmails = t => [...new Set(String(t || '').split(/[\s,;]+/).map(x => x.trim().toLowerCase()).filter(Boolean))];
 const mailList = sec => ((S.cfg.mailing || {})[sec] || []);
@@ -3942,6 +4330,7 @@ document.addEventListener('click', async e => {
   if (await obsClick(act, a, i)) return;
   if (await hzClick(act, a, i)) return;
   if (await gnClick(act, a, i)) return;
+  if (await wetClick(act, a, i)) return;
   if (P && (isObs(P) || isGn(P)) && await phlClick(act, a)) return;
   switch (act) {
     case 'menu': openMenu(); break;
@@ -3974,7 +4363,7 @@ document.addEventListener('click', async e => {
     case 'reviewed': P.status = 'reviewed'; P.reviewed_at = new Date().toISOString(); P.reviewed_by = S.me.id; P._dirty = true; await saveNotes(); queueSync(200); render(); toast('Marked reviewed'); break;
     case 'reopen': if (await ask('Reopen to edit?', 'The plan goes back to draft. Submit it again when you are done, and the PM gets the new version.', 'Reopen')) { P.status = 'draft'; touch(); render(); } break;
     case 'dup': newPlan(P); toast('Copied. Signatures and dates were cleared.'); break;
-    case 'delplan': if (await ask('Delete plan?', 'This deletes the plan for everyone. It can’t be undone.', 'Delete', 1)) { if (S.mode === 'demo' || P._local) delete S.notes[P.id]; else { P._deleted = true; } S.outbox = S.outbox.filter(o => o.id !== P.id); await DB.set(key('outbox'), S.outbox); await saveNotes(); queueSync(200); if (isObs(P) || isHaz(P) || isGn(P)) { for (const ph of [...(P.data.photos || []), ...(P.data.sitePhotos || [])]) { try { await DB.set(phKey(ph.id), undefined); } catch (e) {} } if (S.mode === 'live' && S.online) { const paths = (P.data.photos || []).map(x => x.path).filter(Boolean); if (paths.length) Live.sb.storage.from('hn-photos').remove(paths).catch(() => {}); } go(isHaz(P) ? 'hazlist' : isGn(P) ? 'gnlist' : 'obslist', null, true); } else go('list', null, true); } break;
+    case 'delplan': if (await ask('Delete plan?', 'This deletes the plan for everyone. It can’t be undone.', 'Delete', 1)) { if (S.mode === 'demo' || P._local) delete S.notes[P.id]; else { P._deleted = true; } S.outbox = S.outbox.filter(o => o.id !== P.id); await DB.set(key('outbox'), S.outbox); await saveNotes(); queueSync(200); if (isObs(P) || isHaz(P) || isGn(P)) { for (const ph of [...(P.data.photos || []), ...(P.data.sitePhotos || [])]) { try { await DB.set(phKey(ph.id), undefined); } catch (e) {} } if (S.mode === 'live' && S.online) { const paths = (P.data.photos || []).map(x => x.path).filter(Boolean); if (paths.length) Live.sb.storage.from('hn-photos').remove(paths).catch(() => {}); } go(isHaz(P) ? 'hazlist' : isGn(P) ? 'gnlist' : 'obslist', null, true); } else go(isWet(P) ? 'wetlist' : 'list', null, true); } break;
     // library
     case 'libadd': LIB.unshift({id: 'L' + uid().slice(0, 8), name: '', kind: 'Activity', loc: 'Field', desc: '', resp: 'Employee', risk: '', control: '', residual: '', active: true}); LS.set('libq', ''); viewLibrary($('#app')); $('[data-li="0"] textarea').focus(); break;
     case 'libdel': if (!libFilled(LIB[i])) { LIB.splice(i, 1); viewLibrary($('#app')); $$('[data-act=libsave],[data-act=libundo]').forEach(b => b.disabled = JSON.stringify(LIB) === JSON.stringify(S.cfg.library)); break; } if (await ask('Delete row?', `Delete “${LIB[i].name}” from the library? Plans that already use it keep their copy. (Untick “In use” instead to hide it without deleting.)`, 'Delete', 1)) { LIB.splice(i, 1); viewLibrary($('#app')); } break;
@@ -4014,7 +4403,7 @@ document.addEventListener('click', async e => {
 });
 function promptText(title, label, val) { return new Promise(res => { const m = modal(`<h2>${esc(title)}</h2><form id="pt"><label class="f">${esc(label)}<input type="text" id="ptv" value="${esc(val || '')}" required></label><div class="row" style="justify-content:flex-end;margin-top:12px"><button type="button" class="btn" data-x>Cancel</button><button class="btn pri">OK</button></div></form>`, 'narrow'); $('#ptv', m).focus(); m.addEventListener('click', e => { if (e.target.closest('[data-x]')) { closeModal(); res(null); } }); $('#pt', m).onsubmit = e => { e.preventDefault(); const v = $('#ptv', m).value.trim(); closeModal(); res(v); }; }); }
 
-const VIEWS = {home: viewHome, list: viewList, plan: viewPlan, library: viewLibrary, docs: viewDocs, templates: viewTemplates, emergency: viewEmergency, admin: viewAdmin, texts: viewTexts, mailing: viewMailing, obslist: viewObsList, hazlist: viewHazList, gnlist: viewGnList};
+const VIEWS = {home: viewHome, list: viewList, plan: viewPlan, library: viewLibrary, docs: viewDocs, templates: viewTemplates, emergency: viewEmergency, admin: viewAdmin, texts: viewTexts, mailing: viewMailing, obslist: viewObsList, hazlist: viewHazList, gnlist: viewGnList, wetlist: viewWetList};
 
 /* ---------- demo sample ---------- */
 function seedDemoNotes() {
