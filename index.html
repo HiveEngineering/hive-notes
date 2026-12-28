@@ -303,7 +303,7 @@ details>summary{cursor:pointer;font-weight:600;min-height:36px;display:flex;alig
 <script>
 {
 'use strict';
-const VERSION = '0.13.1';
+const VERSION = '0.13.2';
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2679,7 +2679,7 @@ document.addEventListener('change', e => {
     o.width = plR(Math.min(v, plWallLen(r, o.side))); o.pos = Math.min(Math.max(o.width / 2, o.pos), plWallLen(r, o.side) - o.width / 2); plChanged(false); }
 });
 window.addEventListener('resize', () => { if ($('#plsvg')) plDraw(); });
-window.__hn = () => ({P, PL, LS}); // used by the automated tests
+window.__hn = () => ({P, PL, LS, xy: (a, o) => [cdNbXY(a, o), cdUtmXY(a, o)]}); // used by the automated tests
 
 /* PDF: each floor to scale on its own page */
 function plPdf(doc, d, head, M, W, H, navy, bgs = {}) {
@@ -4009,7 +4009,7 @@ const watNow = () => { const t = new Date(); return `${String(t.getHours()).padS
 const watTime = t => { const m = /^(\d\d):(\d\d)/.exec(t || ''); return m ? `${(+m[1] + 11) % 12 + 1}:${m[2]} ${+m[1] < 12 ? 'AM' : 'PM'}` : ''; };
 const watLabel = (x, i) => watT(x.sid) || `Sample ${i + 1}`;
 const watDay = d => (d.samples || []).map(x => x.date).filter(Boolean).sort()[0] || '';
-const watSample = (f = {}) => ({id: uid(), sid: '', type: '', date: today(), time: watNow(), wellCond: '', defects: '', pvc: '', pvcU: 'cm', gs: '', gsU: 'cm', wl: '', wlU: 'm', purged: '', vols: '', look: '', devVol: '', devAct: '', devRec: '', gps: {}, ysi: {}, more: '', ...f});
+const watSample = (f = {}) => ({id: uid(), sid: '', type: '', date: today(), time: watNow(), wellCond: '', defects: '', pvc: '', pvcU: 'cm', gs: '', gsU: 'cm', wl: '', wlU: 'm', vols: '', look: '', devVol: '', devAct: '', devRec: '', gps: {}, ysi: {}, more: '', ...f});
 
 /* ---------- list, new, copy ---------- */
 function viewWatList(app) {
@@ -4048,7 +4048,7 @@ function watProblems(n) {
 function watWarnings(n) {
   const out = []; (n.data.samples || []).forEach((x, i) => { const y = x.ysi || {}, L = watLabel(x, i), v = k => wetN(y[k]), m = [];
     if (v('ph') != null && (v('ph') > 14 || v('ph') < 1)) m.push(`pH is ${y.ph}`); if (v('sc') === 0) m.push('specific conductance is 0'); else if (v('sc') != null && v('cond') > 0 && (v('sc') / v('cond') > 3 || v('sc') / v('cond') < 0.5)) m.push('specific conductance and conductivity are far apart'); if (v('dop') > 200) m.push(`percent DO is ${y.dop}`); if (v('doc') > 20) m.push(`DO concentration is ${y.doc} mg/L`);
-    if (smpGpsWarn(x)) m.push(smpGpsWarn(x)); if (m.length) out.push([x.id, `${L}: ${m.join('; ')}`]); const g = []; if (watGw(x)) { if (!x.wellCond) g.push('well condition'); if (!watT(x.wl)) g.push('starting water depth'); if (!watT(x.devAct) && !watT(x.purged)) g.push('volume removed'); if (g.length) out.push([x.id, `${L}: ${g.join(', ')} left blank`]); } });
+    if (smpGpsWarn(x)) m.push(smpGpsWarn(x)); if (m.length) out.push([x.id, `${L}: ${m.join('; ')}`]); const g = []; if (watGw(x)) { if (!x.wellCond) g.push('well condition'); if (!watT(x.wl)) g.push('starting water depth'); if (!watT(x.devAct)) g.push('volume removed'); if (g.length) out.push([x.id, `${L}: ${g.join(', ')} left blank`]); } });
   return out;
 }
 
@@ -4056,6 +4056,7 @@ function watWarnings(n) {
 const watTab = n => { const t = LS.get('watab:' + n.id) || 'info'; return t === 'info' || t === 'send' || (n.data.samples || []).some(x => x.id === t) ? t : 'info'; };
 const watCur = () => P && isWat(P) ? (P.data.samples || []).find(x => x.id === watTab(P)) : null;
 function viewWat(app) {
+  (P.data.samples || []).forEach(watOld);
   const n = P, d = n.data, ed = canEdit(n), [c, t] = noteLabel(n), tab = watTab(n), i = (d.samples || []).findIndex(x => x.id === tab), out = [], day = watDay(d);
   if (n.pm === S.me.id && n.status === 'submitted') out.push('<button class="btn go" data-act="reviewed">Mark reviewed</button>');
   if (n.owner === S.me.id && n.status === 'submitted' && !n._queued) out.push('<button class="btn" data-act="reopen">Reopen to edit</button>');
@@ -4079,9 +4080,10 @@ function watInfo(n, ed) {
    <p class="small muted">These print on the report for every sample. The date and time are on each sample’s own tab.</p></div>
   <div class="row" style="justify-content:flex-end">${first ? `<button type="button" class="btn pri" data-wat="${esc(first.id)}">Next: ${esc(watLabel(first, 0))} →</button>` : ''}</div>`;
 }
-// Well Development: rows with the answer on the right, on both forms. The last two are only on Water Sampling, which had them before.
+// Well Development: rows with the answer on the right, on both forms. Well volumes is only on Water Sampling.
 const SMP_DEV = [['devVol', 'Volume for Development/Purge', 'L'], ['devAct', 'Actual Volume Removed', 'L'], ['devRec', 'Well Recovered to Static', 'yn']];
-const WAT_DEV = [...SMP_DEV, ['purged', 'Approximate Volume of Water Purged', 'L'], ['vols', 'Well Volumes Removed', '']];
+const WAT_DEV = [...SMP_DEV, ['vols', 'Well Volumes Removed', '']];
+const watOld = x => { if (watT(x.purged) && !watT(x.devAct)) x.devAct = x.purged; if (watT(x.purged) && watT(x.devAct) === watT(x.purged)) x.purged = ''; }; // sheets from before 0.13.2
 const smpDev = (x, b, rows) => `<section class="card"><h2>Well Development</h2>${rows.map(([k, l, u]) => u === 'yn' ? `<div class="dev" role="radiogroup" aria-label="${l}"><span>${l}</span><span class="row" style="gap:4px 20px">${['Yes', 'No'].map(o => `<label class="chk"><input type="radio" name="dv-${k}" data-f="${b}${k}" value="${o}" ${x[k] === o ? 'checked' : ''}> ${o}</label>`).join('')}</span></div>` : `<label class="dev"><span>${l}${u ? ` (${u})` : ''}</span><input type="text" inputmode="decimal" data-f="${b}${k}" value="${esc(x[k] || '')}"></label>`).join('')}</section>`;
 const smpDeg = v => /^[-+\u2212]?\d+(\.\d+)?$/.test(watT(v)) ? +watT(v).replace('\u2212', '-') : null; // wetN doesn't take negatives
 const smpGps = x => { const g = x.gps || {}, a = smpDeg(g.lat), o = smpDeg(g.lon); return a == null || o == null ? '' : `${a.toFixed(5)}, ${o.toFixed(5)}${g.acc != null ? ` (±${Math.max(1, Math.round(g.acc))} m)` : ''}`; };
@@ -4095,7 +4097,7 @@ async function smpPinNow(btn) { // the fix goes to the sample that was open when
   btn = $('[data-act=smppin]') || btn; btn.disabled = true; const info = $('#smpgi'); if (info) info.textContent = 'Getting your location…';
   const done = () => { btn.disabled = false; };
   navigator.geolocation.getCurrentPosition(pos => { done(); const x = P && P.id === nid && canEdit(P) && (P.data.samples || []).find(s => s.id === x0.id); if (!x) { toast('The location wasn’t saved because the sheet was closed. Open it and pin again.', 5000); return; }
-    const c = pos.coords; x.gps = {lat: c.latitude.toFixed(6), lon: c.longitude.toFixed(6), acc: c.accuracy, at: new Date().toISOString()}; touch(); if (S.view === 'plan') { const y = scrollY; render(); scrollTo(0, y); } toast(`Location pinned for ${watT(x.sid) || 'this sample'} (±${Math.max(1, Math.round(c.accuracy))} m).`); },
+    const c = pos.coords; x.gps = {lat: c.latitude.toFixed(6), lon: c.longitude.toFixed(6), acc: c.accuracy, at: new Date().toISOString()}; if (isCd(P)) cdPinEN(x); touch(); if (S.view === 'plan') { const y = scrollY; render(); scrollTo(0, y); } toast(`Location pinned for ${watT(x.sid) || 'this sample'} (±${Math.max(1, Math.round(c.accuracy))} m).`); },
   er => { done(); if (info) info.textContent = smpPinNote(x0); toast(er.code === 1 ? 'Location is blocked. Allow location for this site in the browser settings, then try again.' : 'Couldn’t get a location. Try again outside, or type the coordinates.', 6000); }, {enableHighAccuracy: true, timeout: 20000, maximumAge: 0});
 }
 document.addEventListener('input', e => { const t = e.target; if (!t.matches('[data-smpgps]') || !P) return; const x = smpCur(); if (x && x.gps && x.gps.acc != null) { delete x.gps.acc; delete x.gps.at; const i = $('#smpgi'); if (i) i.textContent = ''; } }); // typed over: no longer the phone's reading
@@ -4179,6 +4181,9 @@ async function watTrim(src) { // cut the empty space around the signature so ini
 }
 // what prints under a photo: its coordinates, then the direction it faces and when it was taken (whatever is known)
 const smpCap = p => [p.lat != null && p.lon != null ? `${(+p.lat).toFixed(5)}, ${(+p.lon).toFixed(5)}` : '', [phFace(p) && `Facing ${phFace(p)}`, p.date ? p.date + (p.dt ? ' ' + p.dt.slice(0, 5) : '') : ''].filter(Boolean).join('  -  ')].filter(Boolean);
+// footnotes: which datum the printed coordinates are in, at the bottom of the page that has the sample's location
+const smpNotes = (d, x) => { const g = x.gps || {}, out = []; if (smpGps(x)) out.push(g.acc != null ? 'GPS coordinates: WGS84, from the phone\u2019s GPS.' : 'GPS coordinates: typed in by hand as latitude and longitude; datum not recorded.'); if ((d.photos || []).some(p => p.pt === x.id && p.lat != null && p.lon != null)) out.push('Photo coordinates: WGS84, from the phone or camera\u2019s GPS.'); return out; };
+function smpFoot(doc, notes, M, y) { if (!notes.length) return; doc.setFont('helvetica', 'normal'); doc.setFontSize(6.5); doc.setTextColor(80); doc.text(doc.splitTextToSize(watTx(notes.join('  ')), 612 - 2 * M - 62).slice(0, 4), M, y, {lineHeightFactor: 1.2}); }
 async function smpPics(doc, list, w, mh, per) { // pictures in rows of `per`, each fitted in its box with its caption; returns [{h, draw(x, y)}]
   const L = [], g = 6, bw = (w - g * (per - 1)) / per, out = [];
   for (const p of list) { const s = await phlSmall(p, per > 1 ? 800 : 1200); if (!s) throw new Error(`A photo isn’t on this device${S.online ? ' or in the cloud' : '. Go online to download it'}.`); const k = Math.min(bw / s.w, mh / s.h); doc.setFont('helvetica', 'normal'); doc.setFontSize(7); L.push({p, u: new Uint8Array(await s.blob.arrayBuffer()), w: s.w * k, h: s.h * k, cap: smpCap(p).flatMap(t => doc.splitTextToSize(watTx(t), bw))}); }
@@ -4186,6 +4191,7 @@ async function smpPics(doc, list, w, mh, per) { // pictures in rows of `per`, ea
   return out;
 }
 async function watPdf(n) {
+  (n.data.samples || []).forEach(watOld);
   const d = n.data; if (!(d.samples || []).length) throw new Error('Add a sample first.');
   const {jsPDF} = window.jspdf, doc = new jsPDF({unit: 'pt', format: 'letter', compress: true}), W = 612, H = 792, M = 36, G = 24, CW = (W - 2 * M - G) / 2, TOP = 100, BOT = H - 46, X = [M, M + CW + G];
   const tx = watTx;
@@ -4207,8 +4213,8 @@ async function watPdf(n) {
   const sg = d.sign && d.sign.sig ? await watTrim(d.sign.sig) : null;
   for (const [i, x] of d.samples.entries()) {
     page(); const gw = watGw(x), y1 = x.ysi || {}, u = (v, un) => watT(v) ? (/^[<>~]?\s*[-\d.,]+$/.test(watT(v)) && un ? `${watT(v)} ${un}` : watT(v)) : '';
-    bar = 'General Information'; row(['Project # (include PROVINCE):', d.projectNo], ['Project Description:', d.desc]); row(['Date:', x.date ? obsDate(x.date) : ''], ['Time:', watTime(x.time)]);
-    y += 6; bar = 'Sample Location Details'; row(['Sampler(s):', d.samplers], ['Sample ID:', watLabel(x, i)]); if (smpGps(x)) row(['GPS Coordinates of Sample Location:', smpGps(x)]);
+    smpFoot(doc, smpNotes(d, x).map(t => '* ' + t), M, H - 38); bar = 'General Information'; row(['Project # (include PROVINCE):', d.projectNo], ['Project Description:', d.desc]); row(['Date:', x.date ? obsDate(x.date) : ''], ['Time:', watTime(x.time)]);
+    y += 6; bar = 'Sample Location Details'; row(['Sampler(s):', d.samplers], ['Sample ID:', watLabel(x, i)]); if (smpGps(x)) row(['GPS Coordinates of Sample Location:*', smpGps(x)]);
     const loc = watPh(d, x.id, 'loc'), ar = watPh(d, x.id, 'area'); row(['Photo of Sample Location (w/ Whiteboard if MW):', '', loc.length ? await pics(loc, CW, 215, 1) : null], ['Photos of Surrounding Areas:', '', ar.length ? await pics(ar.slice(0, 6), CW, 100, 2) : null]);
     for (let k = 6; k < ar.length; k += 4) row(['Photos of Surrounding Areas (continued):', '', await pics(ar.slice(k, k + 4), W - 2 * M, 110, 4)]);
     if (gw) { row(['Sample Type:', x.type], ['Well Condition:', x.wellCond]);
@@ -4242,17 +4248,36 @@ async function submitWat() {
    Site list: S.cfg.cdsites = {sites: [{id, site, region, province, company, projectNo, ended, locs: [{sid, drill, type, east, north}]}]}, kept in Admin > C&D sites. While that list is empty, sites from earlier sheets are offered instead. */
 const isCd = n => n && n.section === 'cd';
 const CD_TITLE = 'C&D Site Water Quality Monitoring';
-const CD_COLS = [['site', 'Site Name'], ['region', 'Region'], ['province', 'Province'], ['company', 'Company Name'], ['projectNo', 'Project #'], ['sid', 'Sample ID'], ['drill', 'Drilling Date'], ['type', 'Sample Type'], ['east', 'Easting'], ['north', 'Northing'], ['now', 'Current']];
+const CD_COLS = [['site', 'Site Name'], ['region', 'Region'], ['province', 'Province'], ['company', 'Company Name'], ['projectNo', 'Project #'], ['sid', 'Sample ID'], ['drill', 'Drilling Date'], ['type', 'Sample Type'], ['east', 'Easting'], ['north', 'Northing'], ['csys', 'Coordinate System'], ['now', 'Current']];
 const CD_SITE = ['region', 'province', 'company', 'projectNo'], CD_LOC = ['drill', 'type', 'east', 'north'];
 const CD_ST = [['ph', 'pH', ''], ['doc', 'DO', 'mg/L'], ['spc', 'SPC', 'mS/cm'], ['temp', 'Temperature', '°C'], ['dtw', 'Groundwater Depth @ Stabilization', 'mbPVC', 1]];
+/* Easting and Northing from the phone's position. New Brunswick sites use the province's stereographic grid (the grid of the coordinates in the previous app); anywhere else, UTM.
+   Both are NAD83(CSRS). The phone gives WGS84 and no datum shift is applied: in Canada the two are about 1 to 2 m apart, and the report says so. */
+const CD_NB = 'NAD83(CSRS) / New Brunswick Stereographic', CD_SYS = [CD_NB, 'NAD83(CSRS) / UTM zone 19N', 'NAD83(CSRS) / UTM zone 20N', 'NAD83(CSRS) / UTM zone 21N'];
+const cdIsNb = d => watT(d.province) ? /^\s*(n\.?\s*b\b|new\s*bruns|nouveau.bruns)/i.test(d.province) : /^\s*NB/i.test(d.projectNo || '');
+function cdNbXY(lat, lon) { // oblique stereographic, GRS80: origin 46.5 N 66.5 W, scale 0.999912, false origin 2500000, 7500000
+  const r = Math.PI / 180, f = 1 / 298.257222101, a = 6378137, e2 = f * (2 - f), q = Math.sqrt(e2), p0 = 46.5 * r, k0 = 0.999912, s0 = Math.sin(p0), rho = a * (1 - e2) / (1 - e2 * s0 * s0) ** 1.5, nu = a / Math.sqrt(1 - e2 * s0 * s0), R = Math.sqrt(rho * nu), n = Math.sqrt(1 + e2 * Math.cos(p0) ** 4 / (1 - e2));
+  const w = s => ((1 + s) / (1 - s) * ((1 - q * s) / (1 + q * s)) ** q) ** n, w1 = w(s0), z = (w1 - 1) / (w1 + 1), c = (n + s0) * (1 - z) / ((n - s0) * (1 + z)), chi = s => { const v = c * w(s); return Math.asin((v - 1) / (v + 1)); };
+  const x0 = chi(s0), x = chi(Math.sin(lat * r)), L = n * (lon + 66.5) * r, B = 1 + Math.sin(x) * Math.sin(x0) + Math.cos(x) * Math.cos(x0) * Math.cos(L);
+  return [2500000 + 2 * R * k0 * Math.cos(x) * Math.sin(L) / B, 7500000 + 2 * R * k0 * (Math.sin(x) * Math.cos(x0) - Math.cos(x) * Math.sin(x0) * Math.cos(L)) / B];
+}
+function cdUtmXY(lat, lon) {
+  const r = Math.PI / 180, zone = Math.floor((lon + 180) / 6) + 1, f = 1 / 298.257222101, a = 6378137, k0 = 0.9996, n = f / (2 - f), A = a / (1 + n) * (1 + n * n / 4 + n ** 4 / 64), al = [n / 2 - 2 * n * n / 3 + 5 * n ** 3 / 16, 13 * n * n / 48 - 3 * n ** 3 / 5, 61 * n ** 3 / 240], g = 2 * Math.sqrt(n) / (1 + n), s = Math.sin(lat * r), l = (lon - (zone * 6 - 183)) * r;
+  const t = Math.sinh(Math.atanh(s) - g * Math.atanh(g * s)), xi = Math.atan2(t, Math.cos(l)), et = Math.atanh(Math.sin(l) / Math.sqrt(1 + t * t)); let X = xi, Y = et; al.forEach((k, i) => { const m = 2 * (i + 1); X += k * Math.sin(m * xi) * Math.cosh(m * et); Y += k * Math.cos(m * xi) * Math.sinh(m * et); }); return [500000 + k0 * A * Y, (lat < 0 ? 1e7 : 0) + k0 * A * X, zone];
+}
+function cdPinEN(x) { // fills blank Easting/Northing, or replaces ones a pin put there; never surveyed or typed ones
+  const la = smpDeg((x.gps || {}).lat), lo = smpDeg((x.gps || {}).lon); if (la == null || lo == null || (!x.enPin && (watT(x.east) || watT(x.north)))) return; const nb = cdIsNb(P.data), r = nb ? cdNbXY(la, lo) : cdUtmXY(la, lo);
+  x.east = r[0].toFixed(1); x.north = r[1].toFixed(1); x.csys = nb ? CD_NB : `NAD83(CSRS) / UTM zone ${r[2]}${la < 0 ? 'S' : 'N'}`; x.enPin = true;
+}
+const cdNotes = (d, x) => { const has = watT(x.east) || watT(x.north), out = []; if (has) out.push(`Easting and Northing: ${watT(x.csys) || 'coordinate system not recorded'}${x.enPin ? ', calculated from the phone\u2019s GPS position (WGS84) with no datum shift, a difference of about 1 to 2 m' : ''}.`); return [...out, ...smpNotes(d, x)]; };
 const cdType = t => /^\s*(sw\b|surf)/i.test(t || '') ? 'Surface Water' : /^\s*(gw\b|mw\b|ground|monit)/i.test(t || '') ? 'Groundwater' : '';
 const cdKey = s => watT(s).toLowerCase().replace(/[’']/g, '').replace(/\s+/g, ' ');
-const cdSample = (f = {}) => ({id: uid(), sid: '', drill: '', type: '', east: '', north: '', lock: '', good: '', defects: '', pvc: '', pvcU: 'cm', gs: '', gsU: 'cm', pvcPos: '', water: '', depth: '', devVol: '', devAct: '', devRec: '', gps: {}, runs: [], gwenc: '', st: {}, can: '', why: '', look: '', dup: '', more: '', ...f});
+const cdSample = (f = {}) => ({id: uid(), sid: '', drill: '', type: '', east: '', north: '', csys: '', enPin: false, lock: '', good: '', defects: '', pvc: '', pvcU: 'cm', gs: '', gsU: 'cm', pvcPos: '', water: '', depth: '', devVol: '', devAct: '', devRec: '', gps: {}, runs: [], gwenc: '', st: {}, can: '', why: '', look: '', dup: '', more: '', ...f});
 const cdList = () => ((S.cfg.cdsites || {}).sites || []);
 function cdRows() { // one row per sample location at the current sites
-  const L = cdList(), flat = s => (s.locs && s.locs.length ? s.locs : [{}]).map(l => ({site: s.site, region: s.region, province: s.province, company: s.company, projectNo: s.projectNo, ...l})); if (L.length) return L.filter(s => !s.ended).flatMap(flat);
+  const L = cdList(), flat = s => (s.locs && s.locs.length ? s.locs : [{}]).map(l => ({site: s.site, region: s.region, province: s.province, company: s.company, projectNo: s.projectNo, csys: s.csys || '', ...l})); if (L.length) return L.filter(s => !s.ended).flatMap(flat);
   const out = [], seen = new Set(), add = r => { const k = cdKey(r.site) + '|' + cdKey(r.sid); if (!cdKey(r.site) || seen.has(k)) return; seen.add(k); out.push(r); };
-  Object.values(S.notes).filter(n => isCd(n) && !n._deleted && n !== P).sort((a, b) => (b.updated_at || '').localeCompare(a.updated_at || '')).forEach(({data: d}) => (d.samples || []).filter(x => watT(x.sid)).forEach(x => add({site: d.site, region: d.region, province: d.province, company: d.company, projectNo: d.projectNo, sid: x.sid, drill: x.drill, type: x.type, east: x.east, north: x.north})));
+  Object.values(S.notes).filter(n => isCd(n) && !n._deleted && n !== P).sort((a, b) => (b.updated_at || '').localeCompare(a.updated_at || '')).forEach(({data: d}) => (d.samples || []).filter(x => watT(x.sid)).forEach(x => add({site: d.site, region: d.region, province: d.province, company: d.company, projectNo: d.projectNo, sid: x.sid, drill: x.drill, type: x.type, ...(x.enPin ? {} : {east: x.east, north: x.north, csys: x.csys})})));
   return out;
 }
 const cdSites = () => { const m = new Map(); cdRows().forEach(r => { if (!m.has(cdKey(r.site))) m.set(cdKey(r.site), r); }); return [...m.values()].sort((a, b) => a.site.localeCompare(b.site)); };
@@ -4277,7 +4302,7 @@ function viewCdList(app) {
 function newCd(from) { // a copy keeps the site and its locations for the next round
   const id = uid(), now = new Date().toISOString(), me = S.me, f = from ? from.data : {}, data = {date: today(), samplers: me.full_name, sign: null, photos: []};
   ['site', ...CD_SITE].forEach(k => { data[k] = f[k] || ''; });
-  data.samples = from && (f.samples || []).length ? f.samples.map(x => cdSample({sid: x.sid, drill: x.drill, type: x.type, east: x.east, north: x.north, pvcU: x.pvcU, gsU: x.gsU})) : [cdSample()];
+  data.samples = from && (f.samples || []).length ? f.samples.map(x => cdSample({sid: x.sid, drill: x.drill, type: x.type, ...(x.enPin ? {} : {east: x.east, north: x.north, csys: x.csys || ''}), pvcU: x.pvcU, gsU: x.gsU})) : [cdSample()];
   S.notes[id] = {id, section: 'cd', kind: 'cd_monitoring', owner: me.id, pm: from ? from.pm : null, status: 'draft', title: data.site, project_no: data.projectNo, data, created_at: now, updated_at: now, _dirty: true, _local: true};
   saveNotes(); LS.set('cdtab:' + id, 'info'); go('plan', id);
 }
@@ -4298,7 +4323,7 @@ function cdProblems(n) {
 function cdWarnings(n) {
   const out = []; (n.data.samples || []).forEach((x, i) => { const s = x.st || {}, v = k => wetN(s[k]), m = [];
     if (cdWet(x)) { if (v('ph') != null && (v('ph') > 14 || v('ph') < 1)) m.push(`pH is ${s.ph}`); if (v('doc') > 20) m.push(`DO is ${s.doc} mg/L`); if (v('spc') > 60) m.push(`SPC is ${s.spc} mS/cm (is that µS/cm?)`); if (v('spc') === 0) m.push('SPC is 0'); if (cdGw(x) && v('dtw') != null && wetN(x.depth) != null && v('dtw') > wetN(x.depth)) m.push('water depth is deeper than the well'); }
-    if (cdGw(x) && x.good === 'Yes' && x.lock === 'No') m.push('lock is missing or broken but the well is marked in good condition'); if (cdGw(x) && x.good === 'No' && !watT(x.defects)) m.push('no details about the well condition'); if (x.can && !x.dup) m.push('field duplicate not answered'); if (smpGpsWarn(x)) m.push(smpGpsWarn(x));
+    if (cdGw(x) && x.good === 'Yes' && x.lock === 'No') m.push('lock is missing or broken but the well is marked in good condition'); if (cdGw(x) && x.good === 'No' && !watT(x.defects)) m.push('no details about the well condition'); if (x.can && !x.dup) m.push('field duplicate not answered'); if (smpGpsWarn(x)) m.push(smpGpsWarn(x)); if ((watT(x.east) || watT(x.north)) && !watT(x.csys)) m.push('coordinate system of the Easting and Northing not filled in');
     if (m.length) out.push([x.id, `${watLabel(x, i)}: ${m.join('; ')}`]); });
   return out;
 }
@@ -4340,7 +4365,7 @@ function cdPage(n, ed, i) {
   const ta = (k, l, req) => `<label class="f" style="margin-top:8px">${l}${req ? R : ''}<textarea data-f="${b}${k}" rows="2">${v(x[k])}</textarea></label>`;
   const runs = x.runs || [], RC = [['t', 'Time', 'time'], ['dtw', 'Depth (mbPVC)'], ['ph', 'pH'], ['doc', 'DO (mg/L)'], ['spc', 'SPC (mS/cm)'], ['temp', 'Temp (°C)']];
   return `<section class="card"><h2>Sample Location</h2><div class="grid2"><label class="f">Monitoring well / surface water sample ID${R}<input type="text" data-f="${b}sid" data-cdname value="${v(x.sid)}" spellcheck="false">${locs.length ? `<select data-cdloc style="margin-top:6px;min-height:36px"><option value="">Choose a saved location…</option>${locs.map(r => `<option value="${v(cdKey(r.sid))}">${v(r.sid)}${r.type ? ` (${v(r.type)})` : ''}</option>`).join('')}</select>` : ''}</label>${inp('drill', 'Drilling date', {a: 'placeholder="N/A for surface water"'})}</div>
-   ${pick('type', 'Sample type', ['Surface Water', 'Groundwater'], 1)}<div class="grid2" style="margin-top:8px">${inp('east', 'Easting coordinate', {n: 1})}${inp('north', 'Northing coordinate', {n: 1})}</div>${smpPin(x, b, ed)}</section>
+   ${pick('type', 'Sample type', ['Surface Water', 'Groundwater'], 1)}<div class="grid2" style="margin-top:8px">${inp('east', 'Easting coordinate', {n: 1})}${inp('north', 'Northing coordinate', {n: 1})}${inp('csys', 'Coordinate system of the Easting and Northing', {a: 'list="cdsys" placeholder="Printed as a footnote on the report"'})}</div><datalist id="cdsys">${CD_SYS.map(s => `<option value="${s}">`).join('')}</datalist>${ed && x.enPin ? '<p class="small muted" style="margin:4px 0">Easting and Northing were calculated from your pinned location.</p>' : ''}${smpPin(x, b, ed)}</section>
   <section class="card"><h2>Pre-Sampling Observations</h2>${watPhotos(d, x, 'cloc', ed)}
    ${gw ? `${pick('lock', 'Is a lock for the well casing present? <span class="muted small">No if the lock is broken. N/A if the casing can’t be locked.</span>', ['Yes', 'No', 'N/A'], 1)}${pick('good', 'Is the monitoring well in good condition? <span class="muted small">No if the lock is broken.</span>', ['Yes', 'No'], 1)}${x.good === 'No' ? watPhotos(d, x, 'cdef', ed) + ta('defects', 'Details about well condition') : ''}` : ''}
    ${watPhotos(d, x, 'carea', ed)}
@@ -4379,12 +4404,12 @@ function viewCdSites(app) {
   const f = $('#cdi'); f.onchange = async () => { const file = f.files[0]; f.value = ''; if (!file) return; try {
     const L = await cdReadSites(file), now = cdList(), upd = L.filter(s => now.some(z => cdKey(z.site) === cdKey(s.site))), nw = L.length - upd.length, n = L.reduce((a, s) => a + s.locs.length, 0);
     if (!await ask('Load these sites?', `The file has ${L.length} site${L.length === 1 ? '' : 's'} with ${n} sample location${n === 1 ? '' : 's'}: ${nw} new, ${upd.length} already on the list.${upd.length ? ' For those already on the list, the details and locations are replaced with what’s in the file.' : ''}`, 'Load')) return;
-    const out = now.map(z => { const s = L.find(k => cdKey(k.site) === cdKey(z.site)); return s ? {...z, ...s, id: z.id, ended: s.ended == null ? !!z.ended : s.ended} : z; }).concat(L.filter(s => !upd.includes(s)).map(s => ({...s, ended: !!s.ended}))); await cdSaveSites(out); toast('Site list saved.'); render(); } catch (x) { toast(x.message || String(x), 7000); } };
+    const out = now.map(z => { const s = L.find(k => cdKey(k.site) === cdKey(z.site)); return s ? {...z, ...s, id: z.id, csys: s.csys || z.csys || '', ended: s.ended == null ? !!z.ended : s.ended} : z; }).concat(L.filter(s => !upd.includes(s)).map(s => ({...s, ended: !!s.ended}))); await cdSaveSites(out); toast('Site list saved.'); render(); } catch (x) { toast(x.message || String(x), 7000); } };
 }
 function cdSiteForm(s) {
   const isNew = !s, d = s ? clone(s) : {id: uid(), site: '', region: '', province: '', company: '', projectNo: '', ended: false, locs: [{}]}, L = d.locs = d.locs || [];
   const inp = (k, l, r) => `<label class="f">${l}${r ? ' <span class="req">*</span>' : ''}<input type="text" data-k="${k}" value="${esc(d[k] || '')}"></label>`;
-  const m = modal(`<div class="mhead"><h2>${isNew ? 'Add a C&amp;D site' : 'Edit ' + esc(s.site)}</h2><button class="iconbtn" data-x aria-label="Close">✕</button></div><div class="grid2">${inp('site', 'Site name', 1)}${inp('projectNo', 'Project #')}${inp('company', 'Company name')}${inp('region', 'Region')}${inp('province', 'Province')}</div>
+  const m = modal(`<div class="mhead"><h2>${isNew ? 'Add a C&amp;D site' : 'Edit ' + esc(s.site)}</h2><button class="iconbtn" data-x aria-label="Close">✕</button></div><div class="grid2">${inp('site', 'Site name', 1)}${inp('projectNo', 'Project #')}${inp('company', 'Company name')}${inp('region', 'Region')}${inp('province', 'Province')}<label class="f">Coordinate system of the Eastings and Northings<input type="text" data-k="csys" list="cdsysa" value="${esc(d.csys || '')}"></label><datalist id="cdsysa">${CD_SYS.map(o => `<option value="${o}">`).join('')}</datalist></div>
    <h3 style="margin-bottom:6px">Wells and surface water locations</h3><div id="cdlocs"></div><button type="button" class="btn sm" data-add>+ Add location</button><p class="err" id="cde"></p>
    <div class="row" style="justify-content:space-between">${isNew ? '<span></span>' : '<button type="button" class="btn warn" data-del>Delete site</button>'}<div class="row"><button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn pri" data-save>Save</button></div></div>`);
   const draw = () => { $('#cdlocs', m).innerHTML = L.map((l, i) => `<div class="cdl" data-i="${i}">${[['sid', 'Sample ID'], ['type', 'Sample type'], ['drill', 'Drilling date'], ['east', 'Easting'], ['north', 'Northing']].map(([k, n]) => `<label>${n}${k === 'type' ? `<select data-l="type"><option value="">Choose…</option>${['Surface Water', 'Groundwater'].map(o => `<option ${l.type === o ? 'selected' : ''}>${o}</option>`).join('')}</select>` : `<input type="text" data-l="${k}" value="${esc(l[k] || '')}" ${k === 'east' || k === 'north' ? 'inputmode="decimal"' : ''}>`}</label>`).join('')}<button type="button" class="btn sm warn" data-rm aria-label="Remove location">✕</button></div>`).join('') || '<p class="muted small">None yet.</p>'; }; draw();
@@ -4395,7 +4420,7 @@ function cdSiteForm(s) {
     if (t.closest('[data-rm]')) { L.splice(+t.closest('.cdl').dataset.i, 1); draw(); }
     if (t.closest('[data-del]')) { if (await ask('Delete this site?', `${s.site} and its ${(s.locs || []).length} saved locations will be deleted from the list. Sheets already made don’t change. To keep it for later, use End instead.`, 'Delete', 1)) { try { await cdSaveSites(cdList().filter(z => z.id !== s.id)); toast('Site deleted.'); render(); } catch (x) { /* already shown */ } } return; }
     if (!t.closest('[data-save]')) return;
-    ['site', ...CD_SITE].forEach(k => { d[k] = watT(d[k]); }); const locs = L.map(l => Object.fromEntries(['sid', ...CD_LOC].map(k => [k, watT(l[k])]))).filter(l => l.sid || l.drill || l.east || l.north), ids = locs.map(l => cdKey(l.sid)), dup = locs.find((l, i) => ids.indexOf(cdKey(l.sid)) !== i);
+    ['site', ...CD_SITE, 'csys'].forEach(k => { d[k] = watT(d[k]); }); const locs = L.map(l => Object.fromEntries(['sid', ...CD_LOC].map(k => [k, watT(l[k])]))).filter(l => l.sid || l.drill || l.east || l.north), ids = locs.map(l => cdKey(l.sid)), dup = locs.find((l, i) => ids.indexOf(cdKey(l.sid)) !== i);
     if (!d.site) return err('Enter the site name.'); if (cdList().some(z => z.id !== d.id && cdKey(z.site) === cdKey(d.site))) return err('A site with that name is already on the list.'); if (locs.some(l => !l.sid)) return err('Every location needs a sample ID.'); if (dup) return err(`${dup.sid} is entered twice.`); const nt = locs.find(l => !l.type); if (nt) return err(`Choose the sample type for ${nt.sid}.`);
     d.locs = locs; try { await cdSaveSites([...cdList().filter(z => z.id !== d.id), d]); closeModal(); toast('Site saved.'); render(); } catch (x) { err(x.message || String(x)); } });
 }
@@ -4404,11 +4429,11 @@ async function cdWriteSites() {
   ws['!cols'] = CD_COLS.map(() => ({wch: 20})); X.utils.book_append_sheet(wb, ws, 'C&D sites'); saveFile(new Blob([X.write(wb, {bookType: 'xlsx', type: 'array'})], {type: PHL_XLSX}), 'Hive-Notes CD sites.xlsx');
 }
 async function cdReadSites(file) {
-  await ensureXlsx(); const X = window.XLSX, wb = X.read(await file.arrayBuffer(), {type: 'array', cellDates: false, cellNF: true}), T = {site: /^site/, region: /^region/, province: /^prov/, company: /company|client/, projectNo: /project\s*(#|no|num)/, sid: /sample\s*id|well\s*id|^location|monitoring well/, drill: /drill/, type: /type/, east: /east/, north: /north/, now: /^(current|active)/};
+  await ensureXlsx(); const X = window.XLSX, wb = X.read(await file.arrayBuffer(), {type: 'array', cellDates: false, cellNF: true}), T = {site: /^site/, region: /^region/, province: /^prov/, company: /company|client/, projectNo: /project\s*(#|no|num)/, sid: /sample\s*id|well\s*id|^location|monitoring well/, drill: /drill/, type: /type/, east: /east/, north: /north/, csys: /coord\w*\s*(sys|ref)|datum|projection/, now: /^(current|active)/};
   for (const name of wb.SheetNames) { const A = X.utils.sheet_to_json(wb.Sheets[name], {header: 1, raw: false, defval: ''}), h = A.findIndex(r => r.some(c => T.site.test(String(c).trim().toLowerCase())) && r.some(c => T.sid.test(String(c).trim().toLowerCase()))); if (h < 0) continue;
     const at = {}; for (const k in T) at[k] = A[h].findIndex((c, i) => !Object.values(at).includes(i) && T[k].test(String(c).trim().toLowerCase()));
     const L = A.slice(h + 1).map(r => { const o = {}; for (const k in T) o[k] = at[k] < 0 ? '' : watT(r[at[k]]); o.type = cdType(o.type) || o.type; return o; }).filter(r => r.site); if (!L.length) throw new Error('The file has headings but no sites.');
-    const m = new Map(); L.forEach(r => { const q = cdKey(r.site); if (!m.has(q)) m.set(q, {id: uid(), site: r.site, region: r.region, province: r.province, company: r.company, projectNo: r.projectNo, ended: r.now ? /^(n|0|false|ended)/i.test(r.now) : null, locs: []}); const s = m.get(q); if (!r.sid) return; if (s.locs.some(l => cdKey(l.sid) === cdKey(r.sid))) throw new Error(`${r.sid} at ${r.site} is in the file twice.`); s.locs.push(Object.fromEntries(['sid', ...CD_LOC].map(k => [k, r[k]]))); }); return [...m.values()]; }
+    const m = new Map(); L.forEach(r => { const q = cdKey(r.site); if (!m.has(q)) m.set(q, {id: uid(), site: r.site, region: r.region, province: r.province, company: r.company, projectNo: r.projectNo, csys: r.csys, ended: r.now ? /^(n|0|false|ended)/i.test(r.now) : null, locs: []}); const s = m.get(q); if (!r.sid) return; if (s.locs.some(l => cdKey(l.sid) === cdKey(r.sid))) throw new Error(`${r.sid} at ${r.site} is in the file twice.`); s.locs.push(Object.fromEntries(['sid', ...CD_LOC].map(k => [k, r[k]]))); }); return [...m.values()]; }
   throw new Error('No site list found. The first row needs the headings “Site Name” and “Sample ID”. Use “Get a blank spreadsheet” to see the layout.');
 }
 
@@ -4419,7 +4444,8 @@ document.addEventListener('input', e => { const t = e.target; if (!P || !isCd(P)
 document.addEventListener('change', e => { const t = e.target; if (!P || !isCd(P) || S.view !== 'plan' || !t.closest('#pform')) return; const d = P.data, again = () => { touch(); const y = scrollY; render(); scrollTo(0, y); };
   if (t.matches('[data-cdsite]') && t.value) { const r = cdSites().find(s => cdKey(s.site) === t.value); if (r) { d.site = r.site; CD_SITE.forEach(k => { d[k] = r[k] || ''; }); again(); } }
   else if (t.dataset.f === 'site') { const r = cdSites().find(s => cdKey(s.site) === cdKey(t.value)); if (r) CD_SITE.forEach(k => { if (!watT(d[k])) d[k] = r[k] || ''; }); again(); }
-  else if (t.matches('[data-cdloc]') && t.value) { const x = cdCur(), r = cdLocs(d.site).find(s => cdKey(s.sid) === t.value); if (x && r) { x.sid = r.sid; CD_LOC.forEach(k => { x[k] = k === 'type' ? cdType(r.type) : r[k] || ''; }); again(); } }
+  else if (t.matches('[data-cdloc]') && t.value) { const x = cdCur(), r = cdLocs(d.site).find(s => cdKey(s.sid) === t.value); if (x && r) { x.sid = r.sid; CD_LOC.forEach(k => { x[k] = k === 'type' ? cdType(r.type) : r[k] || ''; }); x.csys = x.east || x.north ? r.csys || '' : ''; x.enPin = false; if (!x.east && !x.north) cdPinEN(x); again(); } }
+  else if (/^samples\.\d+\.(east|north)$/.test(t.dataset.f || '')) { const x = cdCur(); if (x && x.enPin) { x.enPin = false; if (!watT(x.east) && !watT(x.north)) x.csys = ''; again(); } }
   else if (t.matches('[data-cdre]')) { setPath(d, t.dataset.f, t.value); again(); }
   else if (t.matches('[data-cdper]') && t.value) { const s = staffById(t.value), cur = watT(d.samplers); if (s && !cur.includes(s.full_name)) d.samplers = (cur ? cur + ', ' : '') + s.full_name; again(); } });
 document.addEventListener('click', e => { const t = e.target.closest('[data-cdt]'); if (t && P && isCd(P)) { LS.set('cdtab:' + P.id, t.dataset.cdt); render(); scrollTo(0, 0); } });
@@ -4433,7 +4459,7 @@ async function cdClick(act, a) {
     case 'cdsiteend': { const s = cdList().find(z => z.id === a.dataset.id); if (s) { await cdSaveSites(cdList().map(z => z === s ? {...s, ended: !s.ended} : z)); toast(s.ended ? `${s.site} is back in the pick list.` : `${s.site} is out of the pick list.`); render(); } return true; }
     case 'cdsitex': try { await cdWriteSites(); } catch (x) { toast(x.message || String(x), 5000); } return true;
     case 'cdadd': { const last = (P.data.samples || []).slice(-1)[0] || {}, x = cdSample({type: last.type || '', pvcU: last.pvcU || 'cm', gsU: last.gsU || 'cm'}); (P.data.samples = P.data.samples || []).push(x); LS.set('cdtab:' + P.id, x.id); touch(); render(); scrollTo(0, 0); return true; }
-    case 'cdaddall': { const d = P.data, have = new Set(d.samples.map(x => cdKey(x.sid))), add = cdLocs(d.site).filter(r => !have.has(cdKey(r.sid))); d.samples = d.samples.filter(x => !cdBlank(x)).concat(add.map(r => cdSample({sid: r.sid, drill: r.drill || '', type: cdType(r.type), east: r.east || '', north: r.north || ''}))); again(); toast(`Added ${add.length} location${add.length === 1 ? '' : 's'}.`); return true; }
+    case 'cdaddall': { const d = P.data, have = new Set(d.samples.map(x => cdKey(x.sid))), add = cdLocs(d.site).filter(r => !have.has(cdKey(r.sid))); d.samples = d.samples.filter(x => !cdBlank(x)).concat(add.map(r => cdSample({sid: r.sid, drill: r.drill || '', type: cdType(r.type), east: r.east || '', north: r.north || '', csys: r.east || r.north ? r.csys || '' : ''}))); again(); toast(`Added ${add.length} location${add.length === 1 ? '' : 's'}.`); return true; }
     case 'cddel': { const x = cdCur(); if (!x || !await ask('Remove location?', `Remove ${watT(x.sid) || 'this location'} and everything recorded for it, including its photos?`, 'Remove', 1)) return true; P.data.samples = P.data.samples.filter(z => z.id !== x.id); touch(); for (let k; (k = (P.data.photos || []).findIndex(p => p.pt === x.id)) >= 0;) await removeObsPhoto(k); LS.set('cdtab:' + P.id, (P.data.samples[0] || {}).id || 'info'); render(); scrollTo(0, 0); return true; }
     case 'cdrunadd': { const x = cdCur(); if (x) { (x.runs = x.runs || []).push({id: uid(), t: watNow()}); again(); const l = $$('.cdr').pop(); if (l) l.querySelectorAll('input')[1].focus({preventScroll: true}); } return true; }
     case 'cdrundel': { const x = cdCur(); if (x) { x.runs = (x.runs || []).filter(r => r.id !== a.dataset.id); again(); } return true; }
@@ -4460,8 +4486,8 @@ async function cdPdf(n) {
   const sg = d.sign && d.sign.sig ? await watTrim(d.sign.sig) : null;
   for (const [i, x] of d.samples.entries()) {
     page(); const gw = cdGw(x), ph = s => watPh(d, x.id, s), st = x.st || {};
-    head = 'Project Details'; row('Site Name:', d.site); row('Region:', d.region); row('Province:', d.province); row('Company Name:', d.company); row('Project #:', d.projectNo); row('Date:', d.date ? obsDate(d.date) : ''); row('Name(s) of Sampler(s):', d.samplers);
-    head = 'Sample Location'; row('Monitoring Well / Surface Water Sample ID:', watLabel(x, i)); row('Drilling Date:', watT(x.drill) || (gw ? '' : 'N/A')); row('Sample Type:', x.type); row('Easting Coordinate:', x.east); row('Northing Coordinate:', x.north); if (smpGps(x)) row('GPS Coordinates:', smpGps(x));
+    smpFoot(doc, cdNotes(d, x).map(t => '* ' + t), M, H - 38); head = 'Project Details'; row('Site Name:', d.site); row('Region:', d.region); row('Province:', d.province); row('Company Name:', d.company); row('Project #:', d.projectNo); row('Date:', d.date ? obsDate(d.date) : ''); row('Name(s) of Sampler(s):', d.samplers);
+    head = 'Sample Location'; row('Monitoring Well / Surface Water Sample ID:', watLabel(x, i)); row('Drilling Date:', watT(x.drill) || (gw ? '' : 'N/A')); row('Sample Type:', x.type); row(`Easting Coordinate:${watT(x.east) ? '*' : ''}`, x.east); row(`Northing Coordinate:${watT(x.north) ? '*' : ''}`, x.north); if (smpGps(x)) row('GPS Coordinates:*', smpGps(x));
     head = 'Pre-Sampling Observations'; await pics('Photo of Sample Location (w/ Lock and Whiteboard for MWs):', ph('cloc'), 1);
     if (gw) { row('Is a lock for the well casing present?', x.lock); row('Is the monitoring well in good condition?', x.good); if (x.good === 'No') { await pics('Photo(s) of Defects or Abnormalities:', ph('cdef'), 2); row('Details About Well Condition:', x.defects); } }
     await pics('Photo(s) of Surrounding Areas:', ph('carea'), 2);
