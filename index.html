@@ -94,7 +94,9 @@ input:disabled,textarea:disabled,select:disabled{opacity:.85;background:transpar
 .ot button{border:0;background:none;color:inherit;font-weight:600;font-size:14px;cursor:pointer;height:36px;display:flex;align-items:center;gap:6px;padding:0 4px 0 9px;white-space:nowrap}.ot button.x{padding:0 9px 0 5px;font-size:13px;opacity:.7}.ot button.x:hover{opacity:1}
 .ot svg{width:18px;height:18px}.ot svg.wide{width:26px}.ot.on{background:var(--navy);color:#fff}
 @media(max-width:900px){.top{flex-wrap:wrap;row-gap:4px}.opent{order:9;flex:1 0 100%}}
-/* water sampling */
+/* water sampling, C&D */
+.wpb .face{min-height:36px;padding:4px 8px;font-size:13px;margin:0}.cdr{display:grid;grid-template-columns:repeat(6,minmax(0,1fr)) 42px;gap:8px;align-items:end;margin-bottom:10px}.cdr label{font-size:12.5px;font-weight:600;color:var(--muted)}.cdr input{margin:0;min-height:42px;padding-left:8px;padding-right:4px;color:var(--ink)}@media(max-width:700px){.cdr{grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--line);border-radius:10px;padding:10px}.cdr .btn{grid-column:3;justify-self:end}}
+.cdl{display:grid;grid-template-columns:1.2fr 1.3fr 1fr 1.1fr 1.1fr 42px;gap:8px;align-items:end;margin-bottom:10px}.cdl label{font-size:12.5px;font-weight:600;color:var(--muted);min-width:0}.cdl input,.cdl select{margin:0;min-height:42px;padding-left:8px;padding-right:4px;color:var(--ink);width:100%}@media(max-width:700px){.cdl{grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:10px;padding:10px}.cdl .btn{justify-self:end}}
 @media(max-width:480px){.top{gap:4px 6px}.top .brand{padding:4px 0}.top .badge{font-size:12px;padding:4px 8px;white-space:nowrap}.top .ver{font-size:11px}}
 #pform section.card h3{margin:14px 0 6px}.wun{display:grid;grid-template-columns:1fr 84px;gap:8px}.wys{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:4px 18px}.wys>div{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end}.wys .f{margin:6px 0}.wys .btn{margin-bottom:6px;min-height:42px}
 /* wetlands */
@@ -299,7 +301,7 @@ details>summary{cursor:pointer;font-weight:600;min-height:36px;display:flex;alig
 <script>
 {
 'use strict';
-const VERSION = '0.12.0';
+const VERSION = '0.13.0';
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -527,12 +529,12 @@ const Live = {
     for (const n of Object.values(S.notes)) {
       if (n._deleted) { const {error} = await this.sb.from('hn_notes').delete().eq('id', n.id); if (!error || error.code === 'PGRST116') delete S.notes[n.id]; continue; }
       if (!n._dirty || n._queued) continue;
-      if ((isObs(n) || isHaz(n) || isGn(n) || isWet(n) || isWat(n)) && n.owner === S.me.id) await this.uploadPhotos(n);
+      if ((isObs(n) || isHaz(n) || isGn(n) || isWet(n) || isWat(n) || isCd(n)) && n.owner === S.me.id) await this.uploadPhotos(n);
       const stamp = n.updated_at; await this.write(n); if (n.updated_at === stamp) n._dirty = false; // edits made during the upload stay dirty
     }
     for (const item of S.outbox.slice()) {
       const n = S.notes[item.id]; if (!n) { S.outbox = S.outbox.filter(o => o !== item); continue; }
-      if (isObs(n) || isHaz(n) || isGn(n) || isWet(n) || isWat(n)) await this.uploadPhotos(n);
+      if (isObs(n) || isHaz(n) || isGn(n) || isWet(n) || isWat(n) || isCd(n)) await this.uploadPhotos(n);
       const ext = item.ext || 'pdf', path = n.owner + '/' + n.id + '.' + ext;
       const up = await this.sb.storage.from('hn-pdfs').upload(path, item.pdf, {upsert: true, contentType: WET_MIME[ext] || 'application/pdf'}); if (up.error) throw up.error;
       n.pdf_path = path;
@@ -725,7 +727,7 @@ const ICONS = {
 };
 // [key, title, short name on the tab, start page ('' = coming later)]
 const SECS = [['safety', 'Safety', 'Safety', 'list'], ['esa', 'Phase I ESA', 'ESA', ''], ['hazmat', 'HazMat', 'HazMat', 'hazlist'], ['observation', 'Observation', 'Observation', 'obslist'], ['notes', 'General Notes', 'Notes', 'gnlist'],
-  ['wetlands', 'Wetlands', 'Wetlands', 'wetlist'], ['water', 'Water Sampling', 'Water', 'watlist'], ['cd', 'C&D Monitoring', 'C&D', '']];
+  ['wetlands', 'Wetlands', 'Wetlands', 'wetlist'], ['water', 'Water Sampling', 'Water', 'watlist'], ['cd', 'C&D Monitoring', 'C&D', 'cdlist']];
 function viewHome(app) {
   app.innerHTML = `<h1>Hi ${esc((S.me.full_name || '').split(' ')[0])}</h1><p class="lead">Choose a section.</p>
   <div class="secs">${SECS.map(([k, t, , v]) => `<button class="sec ${v ? '' : 'soon'}" data-sec="${k}" ${v ? `data-go="${v}"` : `data-act="soon" data-t="${esc(t)}" aria-label="${esc(t)}, coming later"`}>${ICONS[k]}<b>${esc(t)}</b></button>`).join('')}</div>
@@ -769,7 +771,7 @@ function newPlan(from) {
 /* ---------- plan editor ---------- */
 let P = null; // current note
 let saveT = null;
-function touch() { if (!P) return; P.updated_at = new Date().toISOString(); P.title = isObs(P) || isGn(P) ? P.data.location : isHaz(P) ? P.data.buildingName : isWet(P) ? P.data.site : isWat(P) ? P.data.desc : P.data.title; P.project_no = P.data.projectNo; P._dirty = true; clearTimeout(saveT); saveT = setTimeout(async () => { await saveNotes(); topbar(); queueSync(2500); }, 500); }
+function touch() { if (!P) return; P.updated_at = new Date().toISOString(); P.title = isObs(P) || isGn(P) ? P.data.location : isHaz(P) ? P.data.buildingName : isWet(P) ? P.data.site : isWat(P) ? P.data.desc : isCd(P) ? P.data.site : P.data.title; P.project_no = P.data.projectNo; P._dirty = true; clearTimeout(saveT); saveT = setTimeout(async () => { await saveNotes(); topbar(); queueSync(2500); }, 500); }
 const canEdit = n => n.owner === S.me.id && n.status === 'draft';
 function viewPlan(app) {
   P = S.notes[S.param];
@@ -779,6 +781,7 @@ function viewPlan(app) {
   if (isGn(P)) return viewGn(app);
   if (isWet(P)) return viewWet(app);
   if (isWat(P)) return viewWat(app);
+  if (isCd(P)) return viewCd(app);
   const step = Number(LS.get('step:' + P.id) || 1);
   const ed = canEdit(P);
   const [c, t] = noteLabel(P);
@@ -975,7 +978,7 @@ function initPads(ed) {
 }
 // after signing: bring the "Before you send" list and the Submit button up to date without redrawing the pad
 function sendRefresh() {
-  const b = $('#pform .sticky-actions .btn.pri'), f = P && (isObs(P) ? obsStepSend : isGn(P) ? gnStepSend : isWat(P) ? watSend : null); if (!b || !f || !/submit$/.test(b.dataset.act || '')) return;
+  const b = $('#pform .sticky-actions .btn.pri'), f = P && (isObs(P) ? obsStepSend : isGn(P) ? gnStepSend : isWat(P) ? watSend : isCd(P) ? cdSend : null); if (!b || !f || !/submit$/.test(b.dataset.act || '')) return;
   const t = document.createElement('template'); t.innerHTML = f(P, true); const nb = t.content.querySelector('.sticky-actions .btn.pri'), nc = t.content.querySelector('.card'), oc = $('#pform .card');
   if (nb) b.disabled = nb.disabled; if (nc && oc && /Before you send/.test(oc.textContent)) oc.innerHTML = nc.innerHTML;
 }
@@ -3621,7 +3624,8 @@ function wetCalc(pt) {
 const WET_DIR = [['N', 'North', 0], ['E', 'East', 90], ['S', 'South', 180], ['W', 'West', 270]];
 const wetPhoto = (d, pt, dir) => (d.photos || []).find(p => p.pt === pt && p.dir === dir);
 const wetPhMeta = p => [p.date ? p.date + (p.dt ? ' ' + p.dt.slice(0, 5) : '') : '', p.lat != null ? `${(+p.lat).toFixed(5)}, ${(+p.lon).toFixed(5)}` : ''].filter(Boolean).join('  ·  ');
-const wetPhHtml = p => esc(wetPhMeta(p)).replace('  ·  ', '<br>');
+const phFace = p => phlDir(p) || p.face || ''; // compass from the photo, or the direction picked by hand
+const wetPhHtml = p => esc(wetPhMeta(p)).replace('  ·  ', '<br>') + (!p.dir && phFace(p) ? `<br>Facing ${esc(phFace(p))}` : '');
 // the phone's own compass reading, when the photo has one that is clearly not this direction (true and magnetic north differ by about 17° here, so allow plenty)
 const wetPhOff = p => { const x = WET_DIR.find(y => y[0] === p.dir); if (p.deg == null || !x) return ''; const o = Math.abs(((p.deg - x[2]) % 360 + 540) % 360 - 180); return o > 67 ? `The photo’s compass reads ${Math.round(p.deg)}° (${WET_DIR[Math.round(p.deg / 90) % 4][1].toLowerCase()}). Is this the right box?` : ''; };
 async function wetAddPhoto(file, dir, cam) {
@@ -3992,7 +3996,11 @@ async function submitWet() {
    photos: {id, pt (sample id), slot 'loc' | 'area' | 'def', date, dt, lat, lon…}; stored and synced like every other photo. */
 const isWat = n => n && n.section === 'water';
 const WAT_YSI = [['temp', 'Temperature', '°C'], ['dop', 'Percent DO', '%'], ['doc', 'DO Concentration', 'mg/L'], ['sc', 'Specific Conductance', 'µS/cm'], ['cond', 'Conductivity', 'µS/cm'], ['tds', 'TDS', 'mg/L'], ['ph', 'pH', 'units']];
-const WAT_SLOT = {loc: ['Photo of Sample Location (w/ Whiteboard if MW)', 1], area: ['Photos of Surrounding Areas', 12], def: ['Photo(s) of Defects', 12]};
+const WAT_SLOT = {loc: ['Photo of Sample Location (w/ Whiteboard if MW)', 1], area: ['Photos of Surrounding Areas', 12], def: ['Photo(s) of Defects', 12],
+  cloc: ['Photo of Sample Location (w/ Lock and Whiteboard for MWs)', 1], cdef: ['Photo(s) of Defects or Abnormalities', 12], carea: ['Photo(s) of Surrounding Areas', 12], proc: ['Photo of Sampling Process (or Completed Samples)', 1]}; // the last four are for C&D (cd.js)
+const smpCur = () => isCd(P) ? cdCur() : watCur();
+const SMP_FACE = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+const watTx = v => watT(v).replace(/\u03bc/g, '\u00b5').replace(/≤/g, '<=').replace(/≥/g, '>=').replace(/\r/g, '').replace(/[^\n\u0000-\u00ff\u2013\u2014\u2018\u2019\u201c\u201d\u2022\u2026]/g, '?');
 const watT = v => String(v == null ? '' : v).trim(), watGw = x => x.type === 'Groundwater', watDef = x => watGw(x) && x.wellCond === 'Has Defects';
 const watPh = (d, pt, slot) => (d.photos || []).filter(p => p.pt === pt && p.slot === slot);
 const watNow = () => { const t = new Date(); return `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`; };
@@ -4069,9 +4077,9 @@ function watInfo(n, ed) {
    <p class="small muted">These print on the report for every sample. The date and time are on each sample’s own tab.</p></div>
   <div class="row" style="justify-content:flex-end">${first ? `<button type="button" class="btn pri" data-wat="${esc(first.id)}">Next: ${esc(watLabel(first, 0))} →</button>` : ''}</div>`;
 }
-function watPhotos(d, x, slot, ed) {
+function watPhotos(d, x, slot, ed, req = !/def$/.test(slot)) {
   const [l, max] = WAT_SLOT[slot], L = watPh(d, x.id, slot), one = max === 1, v = s => esc(s == null ? '' : s);
-  return `<div class="wq"><p><b>${esc(l)}</b>${slot === 'def' ? '' : ' <span class="req">*</span>'}</p>${L.length ? `<div class="wph" style="margin:8px 0">${L.map(p => `<div class="wpb"><div class="pic"><img data-thumb="${v(p.id)}" alt="${v(l)}"></div><div class="meta" data-wphm="${v(p.id)}">${wetPhHtml(p)}</div>${ed ? `<button type="button" class="btn sm warn" data-act="watphdel" data-id="${v(p.id)}" aria-label="Remove photo">✕ Remove</button>` : ''}</div>`).join('')}</div>` : ed ? '' : '<p class="muted small">No photo.</p>'}
+  return `<div class="wq"><p><b>${esc(l)}</b>${req ? ' <span class="req">*</span>' : ''}</p>${L.length ? `<div class="wph" style="margin:8px 0">${L.map(p => `<div class="wpb"><div class="pic"><img data-thumb="${v(p.id)}" alt="${v(l)}"></div><div class="meta" data-wphm="${v(p.id)}">${wetPhHtml(p)}</div>${ed && !phlDir(p) ? `<select class="face" data-smpface="${v(p.id)}" aria-label="Direction the photo faces"><option value="">Facing…</option>${SMP_FACE.map(f => `<option ${p.face === f ? 'selected' : ''}>${f}</option>`).join('')}</select>` : ''}${ed ? `<button type="button" class="btn sm warn" data-act="watphdel" data-id="${v(p.id)}" aria-label="Remove photo">✕ Remove</button>` : ''}</div>`).join('')}</div>` : ed ? '' : '<p class="muted small">No photo.</p>'}
    ${ed && (one || L.length < max) ? `<div class="row" style="margin:8px 0"><label class="btn sm">📷 ${one && L.length ? 'Retake' : 'Take photo'}<input type="file" accept="image/*" capture="environment" data-watph="${slot}" hidden></label><label class="btn sm">🖼 Upload<input type="file" accept="image/*" ${one ? '' : 'multiple'} data-watph="${slot}" hidden></label></div>` : ''}</div>`;
 }
 function watPage(n, ed, i) {
@@ -4107,13 +4115,15 @@ function watSend(n, ed) {
 document.addEventListener('input', e => { const t = e.target; if (!P || !isWat(P) || S.view !== 'plan' || !t.closest('#pform')) return;
   if (t.matches('[data-watname]')) { const b = $('.steps .on'), i = (P.data.samples || []).findIndex(x => x.id === watTab(P)); if (b) b.textContent = t.value.trim() || `Sample ${i + 1}`; }
   if (t.dataset.f === 'desc') $('h1').textContent = t.value || 'New sampling event'; });
-document.addEventListener('change', e => { const t = e.target; if (!P || !isWat(P) || S.view !== 'plan' || !t.closest('#pform')) return; const again = () => { const y = scrollY; render(); scrollTo(0, y); };
+document.addEventListener('change', e => { const t = e.target; if (!P || !(isWat(P) || isCd(P)) || S.view !== 'plan' || !t.closest('#pform')) return; // photos, for Water and C&D
   if (t.dataset.watph && t.files && t.files.length) { const f = [...t.files], cam = t.hasAttribute('capture'); t.value = ''; watAddPhotos(f, t.dataset.watph, cam); }
-  else if (t.matches('[data-watre]')) { setPath(P.data, t.dataset.f, t.value); touch(); again(); }
+  else if (t.dataset.smpface) { const p = (P.data.photos || []).find(x => x.id === t.dataset.smpface); if (p) { p.face = t.value; touch(); const m = $(`[data-wphm="${p.id}"]`); if (m) m.innerHTML = wetPhHtml(p); } } });
+document.addEventListener('change', e => { const t = e.target; if (!P || !isWat(P) || S.view !== 'plan' || !t.closest('#pform')) return; const again = () => { const y = scrollY; render(); scrollTo(0, y); };
+  if (t.matches('[data-watre]')) { setPath(P.data, t.dataset.f, t.value); touch(); again(); }
   else if (t.matches('[data-watper]') && t.value) { const s = staffById(t.value), cur = watT(P.data.samplers); if (s && !cur.includes(s.full_name)) { P.data.samplers = (cur ? cur + ', ' : '') + s.full_name; touch(); } again(); } });
 document.addEventListener('click', e => { const t = e.target.closest('[data-wat]'); if (t && P && isWat(P)) { LS.set('watab:' + P.id, t.dataset.wat); render(); scrollTo(0, 0); } });
 async function watAddPhotos(files, slot, cam) {
-  const n = P, x = watCur(), max = WAT_SLOT[slot][1]; if (!x) return; n.data.photos = n.data.photos || [];
+  const n = P, x = smpCur(), max = WAT_SLOT[slot][1]; if (!x) return; n.data.photos = n.data.photos || [];
   for (const f of files.filter(f => /^image\//.test(f.type) || /\.(jpe?g|png|heic|webp)$/i.test(f.name || ''))) {
     if (max > 1 && watPh(n.data, x.id, slot).length >= max) { toast(`Up to ${max} photos here.`); break; }
     try { const m = await phlMeta(f), {blob, w, h} = await shrinkToBlob(f), id = uid(); await DB.set(phKey(id), blob);
@@ -4145,10 +4155,18 @@ async function watTrim(src) { // cut the empty space around the signature so ini
     for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) { const k = (y * c.width + x) * 4; if (p[k + 3] > 40 && p[k] + p[k + 1] + p[k + 2] < 600) { a = Math.min(a, x); e = Math.max(e, x); b = Math.min(b, y); f = Math.max(f, y); } }
     if (e <= a || f <= b) return src; a = Math.max(0, a - 6); b = Math.max(0, b - 6); const o = document.createElement('canvas'); o.width = Math.min(c.width, e + 6) - a; o.height = Math.min(c.height, f + 6) - b; o.getContext('2d').drawImage(c, a, b, o.width, o.height, 0, 0, o.width, o.height); return o.toDataURL('image/png'); } catch (x) { return src; }
 }
+// what prints under a photo: its coordinates, then the direction it faces and when it was taken (whatever is known)
+const smpCap = p => [p.lat != null && p.lon != null ? `${(+p.lat).toFixed(5)}, ${(+p.lon).toFixed(5)}` : '', [phFace(p) && `Facing ${phFace(p)}`, p.date ? p.date + (p.dt ? ' ' + p.dt.slice(0, 5) : '') : ''].filter(Boolean).join('  -  ')].filter(Boolean);
+async function smpPics(doc, list, w, mh, per) { // pictures in rows of `per`, each fitted in its box with its caption; returns [{h, draw(x, y)}]
+  const L = [], g = 6, bw = (w - g * (per - 1)) / per, out = [];
+  for (const p of list) { const s = await phlSmall(p, per > 1 ? 800 : 1200); if (!s) throw new Error(`A photo isn’t on this device${S.online ? ' or in the cloud' : '. Go online to download it'}.`); const k = Math.min(bw / s.w, mh / s.h); doc.setFont('helvetica', 'normal'); doc.setFontSize(7); L.push({p, u: new Uint8Array(await s.blob.arrayBuffer()), w: s.w * k, h: s.h * k, cap: smpCap(p).flatMap(t => doc.splitTextToSize(watTx(t), bw))}); }
+  for (let i = 0; i < L.length; i += per) { const r = L.slice(i, i + per), h = Math.max(...r.map(q => q.h + q.cap.length * 8.2)) + 7; out.push({h, draw: (x, y) => r.forEach((q, j) => { const xx = x + j * (bw + g); doc.addImage(q.u, 'JPEG', xx, y, q.w, q.h, q.p.id, 'FAST'); doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(70); q.cap.forEach((t, k) => doc.text(t, xx, y + q.h + 8 + k * 8.2)); })}); }
+  return out;
+}
 async function watPdf(n) {
   const d = n.data; if (!(d.samples || []).length) throw new Error('Add a sample first.');
   const {jsPDF} = window.jspdf, doc = new jsPDF({unit: 'pt', format: 'letter', compress: true}), W = 612, H = 792, M = 36, G = 24, CW = (W - 2 * M - G) / 2, TOP = 100, BOT = H - 46, X = [M, M + CW + G];
-  const tx = v => watT(v).replace(/\u03bc/g, '\u00b5').replace(/≤/g, '<=').replace(/≥/g, '>=').replace(/\r/g, '').replace(/[^\n\u0000-\u00ff\u2013\u2014\u2018\u2019\u201c\u201d\u2022\u2026]/g, '?');
+  const tx = watTx;
   let y = TOP, open = false;
   const page = () => { if (open) doc.addPage(); open = true; y = TOP; pdfLogo(doc, M, 22, 54); doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(0, 140, 200); doc.text('Hive Engineering Limited', W - M, 32, {align: 'right'}); doc.setFontSize(7.5); doc.setTextColor(40); doc.text(['29 Victoria Street, Moncton', '(506) 386-4897'], W - M, 46, {align: 'right', lineHeightFactor: 1.7}); };
   const lines = (t, w, s, b) => { doc.setFont('helvetica', b ? 'bold' : 'normal'); doc.setFontSize(s); return t ? doc.splitTextToSize(tx(t), w) : []; };
@@ -4163,11 +4181,7 @@ async function watPdf(n) {
       for (const [c, x] of [[L, X[0]], [R, X[1]]]) { if (!c.h) continue; if (c.im) { if (y + c.h > BOT) page(); draw(c, x); y += c.h; continue; } let rest = c.val.slice(), lb = c.lb; if (BOT - y < 60) page();
         do { const k = Math.max(1, Math.floor((BOT - y - 10) / 11.5) - lb.length), part = rest.slice(0, k); draw({h: 1, lb, val: part}, x); y += (lb.length + part.length) * 11.5 + 10; rest = rest.slice(k); lb = []; if (rest.length) page(); } while (rest.length); } return; }
     draw(L, X[0]); draw(R, X[1]); y += h; };
-  const pics = async (list, w, mh, per) => { // pictures in a grid, each fitted in its box
-    const L = []; for (const p of list) { const s = await phlSmall(p, per > 1 ? 800 : 1200); if (!s) throw new Error(`A photo isn’t on this device${S.online ? ' or in the cloud' : '. Go online to download it'}.`); L.push({s, p, u: new Uint8Array(await s.blob.arrayBuffer())}); }
-    const g = 5, bw = (w - g * (per - 1)) / per, rows = []; for (let i = 0; i < L.length; i += per) { const r = L.slice(i, i + per).map(q => { const k = Math.min(bw / q.s.w, mh / q.s.h); return {...q, w: q.s.w * k, h: q.s.h * k}; }); rows.push({r, h: Math.max(...r.map(q => q.h))}); }
-    const meta = per === 1 && L.length ? wetPhMeta(L[0].p) : '';
-    return {h: rows.reduce((a, r) => a + r.h + g, 0) + (meta ? 10 : 0), draw: (x, yy) => { rows.forEach(({r, h}) => { r.forEach((q, i) => doc.addImage(q.u, 'JPEG', x + i * (bw + g), yy, q.w, q.h, q.p.id, 'FAST')); yy += h + g; }); if (meta) { doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(90); doc.text(tx(meta.replace(/\s+·\s+/, '  -  ')), x, yy + 5); } }}; };
+  const pics = async (list, w, mh, per) => { const R = await smpPics(doc, list, w, mh, per); return {h: R.reduce((a, r) => a + r.h, 0), draw: (x, yy) => R.forEach(r => { r.draw(x, yy); yy += r.h; })}; };
   const sg = d.sign && d.sign.sig ? await watTrim(d.sign.sig) : null;
   for (const [i, x] of d.samples.entries()) {
     page(); const gw = watGw(x), y1 = x.ysi || {}, u = (v, un) => watT(v) ? (/^[<>~]?\s*[-\d.,]+$/.test(watT(v)) && un ? `${watT(v)} ${un}` : watT(v)) : '';
@@ -4194,6 +4208,262 @@ async function submitWat() {
   let blob; try { toast('Building the PDF…', 2500); blob = await watPdf(P); } catch (e) { toast(e.message || String(e), 6000); return; }
   P.status = 'submitted'; P.submitted_at = new Date().toISOString(); P.data.submittedBy = S.me.id; P.email_error = null; touch();
   if (S.mode === 'demo') { P._dirty = false; await saveNotes(); render(); const n = P, m = modal(`<div class="mhead"><h2>Email that would be sent</h2><button class="iconbtn" data-x aria-label="Close">✕</button></div><div class="band small">Demo mode – nothing was sent. With the server set up this goes out automatically.</div><p><b>To:</b> ${esc(pm.full_name)} &lt;${esc(pm.email)}&gt;<br><b>Subject:</b> ${esc(n.data.desc)} - ${esc(n.data.projectNo)} - Water Sampling</p><p><b>Attachment:</b> ${esc(watName(n))}</p><div class="row"><button class="btn pri" id="dl">Download the PDF</button><button class="btn" data-x>Close</button></div>`, 'narrow'); $('#dl', m).onclick = () => saveFile(blob, watName(n)); m.addEventListener('click', e => { if (e.target.closest('[data-x]')) closeModal(); }); return; }
+  P._queued = true; S.outbox = S.outbox.filter(o => o.id !== P.id); S.outbox.push({id: P.id, pdf: blob, ext: 'pdf'});
+  await DB.set(key('outbox'), S.outbox); await saveNotes(); render();
+  if (S.online) { toast('Sending…'); await sync(); const n = S.notes[P.id]; toast(n && !n._queued ? 'Submitted and emailed to ' + pm.full_name : 'Saved. It will retry sending.', 5000); render(); }
+  else toast('You are offline. The sheet is saved and will send itself when you are back online.', 5000);
+}
+
+/* ================= C&D SITE WATER QUALITY MONITORING (PDF, one report per sample location) =================
+   d = {site, region, province, company, projectNo, date, samplers, sign, samples[], photos[]}. Photos work exactly as in Water Sampling (slots cloc, carea, cdef, proc).
+   Site list: S.cfg.cdsites = {sites: [{id, site, region, province, company, projectNo, ended, locs: [{sid, drill, type, east, north}]}]}, kept in Admin > C&D sites. While that list is empty, sites from earlier sheets are offered instead. */
+const isCd = n => n && n.section === 'cd';
+const CD_TITLE = 'C&D Site Water Quality Monitoring';
+const CD_COLS = [['site', 'Site Name'], ['region', 'Region'], ['province', 'Province'], ['company', 'Company Name'], ['projectNo', 'Project #'], ['sid', 'Sample ID'], ['drill', 'Drilling Date'], ['type', 'Sample Type'], ['east', 'Easting'], ['north', 'Northing'], ['now', 'Current']];
+const CD_SITE = ['region', 'province', 'company', 'projectNo'], CD_LOC = ['drill', 'type', 'east', 'north'];
+const CD_ST = [['ph', 'pH', ''], ['doc', 'DO', 'mg/L'], ['spc', 'SPC', 'mS/cm'], ['temp', 'Temperature', '°C'], ['dtw', 'Groundwater Depth @ Stabilization', 'mbPVC', 1]];
+const cdType = t => /^\s*(sw\b|surf)/i.test(t || '') ? 'Surface Water' : /^\s*(gw\b|mw\b|ground|monit)/i.test(t || '') ? 'Groundwater' : '';
+const cdKey = s => watT(s).toLowerCase().replace(/[’']/g, '').replace(/\s+/g, ' ');
+const cdSample = (f = {}) => ({id: uid(), sid: '', drill: '', type: '', east: '', north: '', lock: '', good: '', defects: '', pvc: '', pvcU: 'cm', gs: '', gsU: 'cm', pvcPos: '', water: '', depth: '', runs: [], gwenc: '', st: {}, can: '', why: '', look: '', dup: '', more: '', ...f});
+const cdList = () => ((S.cfg.cdsites || {}).sites || []);
+function cdRows() { // one row per sample location at the current sites
+  const L = cdList(), flat = s => (s.locs && s.locs.length ? s.locs : [{}]).map(l => ({site: s.site, region: s.region, province: s.province, company: s.company, projectNo: s.projectNo, ...l})); if (L.length) return L.filter(s => !s.ended).flatMap(flat);
+  const out = [], seen = new Set(), add = r => { const k = cdKey(r.site) + '|' + cdKey(r.sid); if (!cdKey(r.site) || seen.has(k)) return; seen.add(k); out.push(r); };
+  Object.values(S.notes).filter(n => isCd(n) && !n._deleted && n !== P).sort((a, b) => (b.updated_at || '').localeCompare(a.updated_at || '')).forEach(({data: d}) => (d.samples || []).filter(x => watT(x.sid)).forEach(x => add({site: d.site, region: d.region, province: d.province, company: d.company, projectNo: d.projectNo, sid: x.sid, drill: x.drill, type: x.type, east: x.east, north: x.north})));
+  return out;
+}
+const cdSites = () => { const m = new Map(); cdRows().forEach(r => { if (!m.has(cdKey(r.site))) m.set(cdKey(r.site), r); }); return [...m.values()].sort((a, b) => a.site.localeCompare(b.site)); };
+const cdLocs = site => cdRows().filter(r => cdKey(r.site) === cdKey(site) && watT(r.sid));
+const cdBlank = x => !watT(x.sid) && !x.type && !(P.data.photos || []).some(p => p.pt === x.id);
+
+/* ---------- list, new, copy ---------- */
+function viewCdList(app) {
+  const tab = S.param || 'mine', all = Object.values(S.notes).filter(n => !n._deleted && isCd(n));
+  const sets = {mine: all.filter(n => n.owner === S.me.id), review: all.filter(n => n.pm === S.me.id && n.owner !== S.me.id), all}, list = (sets[tab] || sets.mine).sort((a, b) => (b.updated_at || '').localeCompare(a.updated_at || ''));
+  const q = (LS.get('cdq') || '').toLowerCase(), shown = list.filter(n => !q || [n.title, n.project_no, n.data && n.data.region, n.data && n.data.company, n.data && n.data.samplers, ...((n.data && n.data.samples) || []).map(x => x.sid), (staffById(n.owner) || {}).full_name].join(' ').toLowerCase().includes(q));
+  app.innerHTML = `<button class="btn sm" data-go="home">← Sections</button><div class="row" style="justify-content:space-between"><h1>C&amp;D monitoring</h1><div class="row">${isAdmin() ? '<button class="btn" data-go="cdsites">Edit site list</button>' : ''}<button class="btn pri" data-act="newcd">+ New monitoring event</button></div></div>
+  <div class="tabs"><button class="tab ${tab === 'mine' ? 'on' : ''}" data-go="cdlist" data-p="mine">My sheets</button>
+  ${S.me.is_pm || isAdmin() ? `<button class="tab ${tab === 'review' ? 'on' : ''}" data-go="cdlist" data-p="review">Sent to me (${sets.review.filter(n => n.status === 'submitted').length})</button>` : ''}
+  ${isAdmin() ? `<button class="tab ${tab === 'all' ? 'on' : ''}" data-go="cdlist" data-p="all">All sheets</button>` : ''}</div>
+  <input type="search" id="cdq" placeholder="Search site, project, sample ID, sampler" value="${esc(LS.get('cdq') || '')}" style="max-width:420px">
+  <div class="list" style="margin-top:10px">${shown.length ? shown.map(n => { const [c, t] = noteLabel(n), o = staffById(n.owner), p = staffById(n.pm), d = n.data || {}, k = (d.samples || []).length;
+    return `<button class="item" data-go="plan" data-p="${esc(n.id)}"><div class="grow"><div class="t">${esc(n.title || 'New monitoring event')}${n.project_no ? ' · ' + esc(n.project_no) : ''}</div><div class="muted small">${d.date ? esc(obsDate(d.date)) + ' · ' : ''}${k} location${k === 1 ? '' : 's'}${tab !== 'mine' && o ? ' · by ' + esc(o.full_name) : ''}${p ? ' · PM ' + esc(p.full_name) : ''} · ${fmtDT(n.updated_at)}</div>${n.email_error && n._queued ? `<div class="err small">${esc(n.email_error)}</div>` : ''}</div><span class="chip ${c}">${t}</span></button>`; }).join('')
+    : `<div class="empty">${tab === 'mine' ? 'No monitoring events yet. Start with “New monitoring event”.' : 'Nothing here.'}</div>`}</div>`;
+  $('#cdq').oninput = e => { LS.set('cdq', e.target.value); const pos = e.target.selectionStart; viewCdList(app); const i = $('#cdq'); i.focus(); i.setSelectionRange(pos, pos); };
+}
+function newCd(from) { // a copy keeps the site and its locations for the next round
+  const id = uid(), now = new Date().toISOString(), me = S.me, f = from ? from.data : {}, data = {date: today(), samplers: me.full_name, sign: null, photos: []};
+  ['site', ...CD_SITE].forEach(k => { data[k] = f[k] || ''; });
+  data.samples = from && (f.samples || []).length ? f.samples.map(x => cdSample({sid: x.sid, drill: x.drill, type: x.type, east: x.east, north: x.north, pvcU: x.pvcU, gsU: x.gsU})) : [cdSample()];
+  S.notes[id] = {id, section: 'cd', kind: 'cd_monitoring', owner: me.id, pm: from ? from.pm : null, status: 'draft', title: data.site, project_no: data.projectNo, data, created_at: now, updated_at: now, _dirty: true, _local: true};
+  saveNotes(); LS.set('cdtab:' + id, 'info'); go('plan', id);
+}
+const cdGw = x => x.type === 'Groundwater', cdWet = x => x.water === 'Yes';
+const cdNeed = x => CD_ST.filter(z => !z[3] || cdGw(x)); // depth at stabilization is for wells only
+function cdProblems(n) {
+  const d = n.data, out = [], L = [], seen = {}; [['site', 'site name'], ['projectNo', 'project #'], ['date', 'date'], ['samplers', 'sampler(s)']].forEach(([k, l]) => { if (!watT(d[k])) L.push(l); }); if (!n.pm) L.push('project manager'); if (L.length) out.push(['info', 'Project Details: ' + L.join(', ')]);
+  if (!(d.samples || []).length) out.push(['info', 'At least one sample location']);
+  (d.samples || []).forEach((x, i) => { const m = [], no = (k, l) => { if (!watT(x[k])) m.push(l); }, ph = s => watPh(d, x.id, s).length;
+    no('sid', 'sample ID'); no('type', 'sample type'); if (!ph('cloc')) m.push('photo of the sample location'); if (cdGw(x)) { no('lock', 'lock on the well casing'); no('good', 'well condition'); } if (!ph('carea')) m.push('photo of the surrounding areas');
+    if (cdGw(x)) { no('pvc', 'PVC to casing distance'); no('gs', 'casing to ground distance'); no('pvcPos', 'PVC above or below casing'); } no('water', 'is water present'); if (cdGw(x)) no('depth', 'total well depth');
+    if (cdWet(x)) { if (cdGw(x)) no('gwenc', 'groundwater encountered'); const s = cdNeed(x).filter(([k]) => !watT((x.st || {})[k])).map(z => z[1]); if (s.length) m.push(s.length === cdNeed(x).length ? 'stabilized parameters' : 'stabilized ' + s.join(', ')); }
+    no('can', 'can the sample be collected'); if (x.can === 'No') no('why', 'why it can’t be collected'); if (x.can === 'Yes' && !ph('proc')) m.push('photo of the sampling process');
+    if (m.length) out.push([x.id, `${watLabel(x, i)}: ${m.join(', ')}`]); const k = cdKey(x.sid); if (k && seen[k]) out.push([x.id, `Two locations are called ${x.sid}`]); seen[k] = 1; });
+  if (!(d.sign && d.sign.sig)) out.push(['sign', 'Your initials']);
+  return out;
+}
+function cdWarnings(n) {
+  const out = []; (n.data.samples || []).forEach((x, i) => { const s = x.st || {}, v = k => wetN(s[k]), m = [];
+    if (cdWet(x)) { if (v('ph') != null && (v('ph') > 14 || v('ph') < 1)) m.push(`pH is ${s.ph}`); if (v('doc') > 20) m.push(`DO is ${s.doc} mg/L`); if (v('spc') > 60) m.push(`SPC is ${s.spc} mS/cm (is that µS/cm?)`); if (v('spc') === 0) m.push('SPC is 0'); if (cdGw(x) && v('dtw') != null && wetN(x.depth) != null && v('dtw') > wetN(x.depth)) m.push('water depth is deeper than the well'); }
+    if (cdGw(x) && x.good === 'Yes' && x.lock === 'No') m.push('lock is missing or broken but the well is marked in good condition'); if (cdGw(x) && x.good === 'No' && !watT(x.defects)) m.push('no details about the well condition'); if (x.can && !x.dup) m.push('field duplicate not answered');
+    if (m.length) out.push([x.id, `${watLabel(x, i)}: ${m.join('; ')}`]); });
+  return out;
+}
+
+/* ---------- screens ---------- */
+const cdTab = n => { const t = LS.get('cdtab:' + n.id) || 'info'; return t === 'info' || t === 'send' || (n.data.samples || []).some(x => x.id === t) ? t : 'info'; };
+const cdCur = () => P && isCd(P) ? (P.data.samples || []).find(x => x.id === cdTab(P)) : null;
+function viewCd(app) {
+  const n = P, d = n.data, ed = canEdit(n), [c, t] = noteLabel(n), tab = cdTab(n), i = (d.samples || []).findIndex(x => x.id === tab), out = [];
+  if (n.pm === S.me.id && n.status === 'submitted') out.push('<button class="btn go" data-act="reviewed">Mark reviewed</button>');
+  if (n.owner === S.me.id && n.status === 'submitted' && !n._queued) out.push('<button class="btn" data-act="reopen">Reopen to edit</button>');
+  out.push('<button class="btn" data-act="cdpdf">PDF</button><button class="btn" data-act="dupcd">Copy for next round</button>');
+  if ((n.owner === S.me.id && n.status === 'draft') || isAdmin()) out.push('<button class="btn warn" data-act="delplan">Delete</button>');
+  app.innerHTML = `<div class="row" style="justify-content:space-between;align-items:flex-start"><div><button class="btn sm" data-go="cdlist">← C&amp;D monitoring</button>
+    <h1>${esc(d.site || 'New monitoring event')}</h1><div class="row small muted"><span class="chip ${c}">${t}</span>${d.projectNo ? esc(d.projectNo) + ' · ' : ''}${d.date ? esc(obsDate(d.date)) + ' · ' : ''}${esc((staffById(n.owner) || {}).full_name || '')}${n.submitted_at ? ' · submitted ' + fmtDT(n.submitted_at) : ''}${n.emailed_at ? ' · emailed' : ''}${n.reviewed_at ? ' · reviewed ' + fmtDT(n.reviewed_at) : ''}</div></div><div class="row">${out.join('')}</div></div>
+  ${!ed && n.status !== 'draft' ? `<div class="band small">This sheet has been submitted and is read-only.${n.owner === S.me.id && n.status === 'submitted' ? ' Use “Reopen to edit” to change it and send it again.' : ''}</div>` : ''}
+  <div class="steps" role="tablist"><button data-cdt="info" class="${tab === 'info' ? 'on' : ''}">Project Details</button>${(d.samples || []).map((x, j) => `<button data-cdt="${esc(x.id)}" class="${tab === x.id ? 'on' : ''}">${esc(watLabel(x, j))}</button>`).join('')}${ed ? '<button data-act="cdadd" class="wadd">+ Location</button>' : ''}<button data-cdt="send" class="${tab === 'send' ? 'on' : ''}">${ed ? 'Initial &amp; send' : 'Summary'}</button></div>
+  <form id="pform" onsubmit="return false">${tab === 'info' ? cdInfo(n, ed) : tab === 'send' ? cdSend(n, ed) : cdPage(n, ed, i)}</form>`;
+  if (!ed) $$('#pform input,#pform select,#pform textarea').forEach(x => { x.disabled = true; });
+  $$('#pform textarea').forEach(autoGrow); if (tab === 'send') initPads(ed); if ($('img[data-thumb]')) fillThumbs();
+  const st = $('.steps'), on = $('.steps .on'); if (on && st.scrollWidth > st.clientWidth) st.scrollLeft += on.getBoundingClientRect().left - st.getBoundingClientRect().left - 40;
+}
+function cdInfo(n, ed) {
+  const d = n.data, first = (d.samples || [])[0], sites = ed ? cdSites() : [], have = new Set((d.samples || []).map(x => cdKey(x.sid))), left = ed && d.site ? cdLocs(d.site).filter(r => !have.has(cdKey(r.sid))) : [];
+  return `<div class="card"><h2 style="margin-top:0">Project Details</h2><div class="grid2">
+   <label class="f">Site name <span class="req">*</span><input type="text" data-f="site" value="${esc(d.site || '')}">${sites.length ? `<select data-cdsite style="margin-top:6px;min-height:36px"><option value="">Choose a saved site…</option>${sites.map(s => `<option value="${esc(cdKey(s.site))}">${esc(s.site)}${s.region ? ` (${esc(s.region)})` : ''}</option>`).join('')}</select>` : ''}</label>
+   <label class="f">Project manager (reviewer) <span class="req">*</span><select data-pm>${['<option value="">Choose…</option>', ...pms().map(s => `<option value="${esc(s.id)}" ${s.id === n.pm ? 'selected' : ''}>${esc(s.full_name)}</option>`)].join('')}</select></label>
+   ${fld('Region', 'region', d.region)}${fld('Province', 'province', d.province)}${fld('Company name', 'company', d.company)}${fld('Project #', 'projectNo', d.projectNo, {req: 1})}
+   <label class="f">Date <span class="req">*</span><input type="date" data-f="date" value="${esc(d.date || '')}"></label>
+   <label class="f">Name(s) of sampler(s) <span class="req">*</span><input type="text" data-f="samplers" value="${esc(d.samplers || '')}">${ed ? `<select data-cdper style="margin-top:6px;min-height:36px"><option value="">+ Add a Hive person…</option>${S.staff.filter(s => s.active !== false).map(s => `<option value="${esc(s.id)}">${esc(s.full_name)}</option>`).join('')}</select>` : ''}</label></div>
+   ${left.length ? `<div class="band small">This site has ${left.length} saved location${left.length === 1 ? '' : 's'} not on this sheet: ${esc(left.map(r => r.sid).join(', '))}. <button type="button" class="btn sm" data-act="cdaddall">Add ${left.length === 1 ? 'it' : 'them all'}</button></div>` : ''}</div>
+  <div class="row" style="justify-content:flex-end">${first ? `<button type="button" class="btn pri" data-cdt="${esc(first.id)}">Next: ${esc(watLabel(first, 0))} →</button>` : ''}</div>`;
+}
+function cdPage(n, ed, i) {
+  const d = n.data, x = d.samples[i], b = `samples.${i}.`, v = s => esc(s == null ? '' : s), R = ' <span class="req">*</span>', nx = d.samples[i + 1], gw = cdGw(x), have = new Set(d.samples.filter(z => z !== x).map(z => cdKey(z.sid))), locs = ed && d.site ? cdLocs(d.site).filter(r => !have.has(cdKey(r.sid))) : [];
+  const inp = (k, l, o = {}) => `<label class="f">${l}<input type="text" data-f="${b}${k}" value="${v(getPath(x, k))}" ${o.n ? 'inputmode="decimal"' : ''} ${o.a || ''}></label>`;
+  const len = (k, l) => `<label class="f">${l}${R}<span class="wun"><input type="text" inputmode="decimal" data-f="${b}${k}" value="${v(x[k])}"><select data-f="${b}${k}U" aria-label="Units">${['cm', 'm', 'in', 'ft'].map(o => `<option ${x[k + 'U'] === o ? 'selected' : ''}>${o}</option>`).join('')}</select></span></label>`;
+  const pick = (k, l, opts, req) => `<div class="wq"><p><b>${l}</b>${req ? R : ''}</p><div class="row" style="gap:4px 24px">${opts.map(o => `<label class="chk"><input type="radio" name="cr-${k}" data-f="${b}${k}" data-cdre value="${v(o)}" ${x[k] === o ? 'checked' : ''}> ${v(o)}</label>`).join('')}</div></div>`;
+  const ta = (k, l, req) => `<label class="f" style="margin-top:8px">${l}${req ? R : ''}<textarea data-f="${b}${k}" rows="2">${v(x[k])}</textarea></label>`;
+  const runs = x.runs || [], RC = [['t', 'Time', 'time'], ['dtw', 'Depth (mbPVC)'], ['ph', 'pH'], ['doc', 'DO (mg/L)'], ['spc', 'SPC (mS/cm)'], ['temp', 'Temp (°C)']];
+  return `<section class="card"><h2>Sample Location</h2><div class="grid2"><label class="f">Monitoring well / surface water sample ID${R}<input type="text" data-f="${b}sid" data-cdname value="${v(x.sid)}" spellcheck="false">${locs.length ? `<select data-cdloc style="margin-top:6px;min-height:36px"><option value="">Choose a saved location…</option>${locs.map(r => `<option value="${v(cdKey(r.sid))}">${v(r.sid)}${r.type ? ` (${v(r.type)})` : ''}</option>`).join('')}</select>` : ''}</label>${inp('drill', 'Drilling date', {a: 'placeholder="N/A for surface water"'})}</div>
+   ${pick('type', 'Sample type', ['Surface Water', 'Groundwater'], 1)}<div class="grid2" style="margin-top:8px">${inp('east', 'Easting coordinate', {n: 1})}${inp('north', 'Northing coordinate', {n: 1})}</div></section>
+  <section class="card"><h2>Pre-Sampling Observations</h2>${watPhotos(d, x, 'cloc', ed)}
+   ${gw ? `${pick('lock', 'Is a lock for the well casing present? <span class="muted small">No if the lock is broken. N/A if the casing can’t be locked.</span>', ['Yes', 'No', 'N/A'], 1)}${pick('good', 'Is the monitoring well in good condition? <span class="muted small">No if the lock is broken.</span>', ['Yes', 'No'], 1)}${x.good === 'No' ? watPhotos(d, x, 'cdef', ed) + ta('defects', 'Details about well condition') : ''}` : ''}
+   ${watPhotos(d, x, 'carea', ed)}
+   ${gw ? `<div class="grid2" style="margin-top:10px">${len('pvc', 'Distance from top of PVC to top of well casing')}${len('gs', 'Distance from top of well casing to ground surface')}</div>${pick('pvcPos', 'Is PVC above or below well casing?', ['Above', 'Below', 'N/A (PVC is flush)'], 1)}` : ''}
+   ${pick('water', gw ? 'Is water present in the well?' : 'Is water present in well/at SW location?', ['Yes', 'No'], 1)}
+   ${gw ? `<div class="grid2">${inp('depth', `Total well depth (mbPVC)${R} <span class="muted small">measure the length to the bottom of the well</span>`, {n: 1})}</div>` : ''}</section>
+  ${cdWet(x) ? `${gw ? `<section class="card"><h2>Well Stabilization Data</h2><p class="small muted">Optional: one line for each set of field readings while purging.</p>
+     ${runs.map((r, j) => `<div class="cdr">${RC.map(([k, l, t]) => `<label>${l}<input type="${t || 'text'}" ${t ? '' : 'inputmode="decimal"'} data-f="${b}runs.${j}.${k}" value="${v(r[k])}"></label>`).join('')}${ed ? `<button type="button" class="btn sm warn" data-act="cdrundel" data-id="${v(r.id)}" aria-label="Remove reading">✕</button>` : ''}</div>`).join('')}
+     ${ed ? `<div class="row"><button type="button" class="btn sm" data-act="cdrunadd">+ Add reading</button>${runs.length ? '<button type="button" class="btn sm" data-act="cdlast">Copy the last reading to Stabilized Parameters</button>' : ''}</div>` : ''}</section>` : ''}
+   <section class="card"><h2>Stabilized Parameters</h2>${gw ? pick('gwenc', 'Groundwater encountered?', ['Yes', 'No'], 1) : ''}<p class="small muted">Tap N/A if it wasn’t measured.</p><div class="wys">${cdNeed(x).map(([k, l, u]) => `<div><label class="f">${k === 'dtw' ? 'Groundwater depth @ stabilization' : 'Stabilized ' + l}${u ? ` (${u})` : ''}${R}<input type="text" inputmode="decimal" data-f="${b}st.${k}" data-cdst="${k}" value="${v((x.st || {})[k])}"></label>${ed ? `<button type="button" class="btn sm" data-act="cdna" data-k="${k}" aria-label="${l} not measured">N/A</button>` : ''}</div>`).join('')}</div></section>` : ''}
+  <section class="card"><h2>Sampling Requirements</h2>${pick('can', 'Can the sample be collected?', ['Yes', 'No'], 1)}${x.can === 'No' ? ta('why', 'Why not?', 1) : ''}
+   ${ta('look', 'Comments on water quality/appearance (e.g., colour, presence of sediment, etc.)')}${pick('dup', 'Is a field duplicate being taken?', ['Yes', 'No'])}${watPhotos(d, x, 'proc', ed, x.can !== 'No')}</section>
+  <section class="card"><h2>Closing Remarks</h2>${ta('more', 'Final comments')}</section>
+  <div class="row" style="justify-content:space-between"><div class="row"><button type="button" class="btn" data-cdt="${i ? esc(d.samples[i - 1].id) : 'info'}">← ${i ? esc(watLabel(d.samples[i - 1], i - 1)) : 'Project Details'}</button>${ed ? '<button type="button" class="btn warn" data-act="cddel">Remove location</button>' : ''}</div><div class="row">${ed ? '<button type="button" class="btn" data-act="cdadd">+ Location</button>' : ''}<button type="button" class="btn pri" data-cdt="${nx ? esc(nx.id) : 'send'}">Next: ${nx ? esc(watLabel(nx, i + 1)) : ed ? 'initial &amp; send' : 'summary'} →</button></div></div>`;
+}
+function cdSend(n, ed) {
+  const d = n.data, pr = cdProblems(n), wa = cdWarnings(n), pm = staffById(n.pm), list = mailList('cd'), li = c => ([k, t]) => `<li class="${c}">${c ? '✕ ' : ''}${esc(t)} ${k === 'sign' ? '' : `<button type="button" class="btn sm" data-cdt="${esc(k)}">Go there</button>`}</li>`;
+  return `<div class="grid2"><div class="card"><h2 style="margin-top:0">${ed ? 'Before you send' : 'Summary'}</h2>${ed ? (pr.length ? `<ul class="check">${pr.map(li('no')).join('')}</ul>` : '<p style="color:#3c7d16;font-weight:700">✓ Everything needed is filled in.</p>') : ''}
+    ${ed && wa.length ? `<p class="small" style="margin-bottom:0"><b>Worth checking</b> (you can send it anyway)</p><ul class="check small">${wa.map(li('')).join('')}</ul>` : ''}<p class="small">${(d.samples || []).length} location${(d.samples || []).length === 1 ? '' : 's'}: ${(d.samples || []).map((x, i) => esc(watLabel(x, i)) + (x.can === 'No' ? ' (not sampled)' : '')).join(', ')}</p></div>
+   <div class="card"><h2 style="margin-top:0">Send to</h2><p><b>${pm ? esc(pm.full_name) : 'No project manager chosen'}</b>${pm ? `<br><span class="muted">${esc(pm.email)}</span>` : ''}</p>${list.length ? `<p class="small"><b>Also sent to:</b> ${list.map(esc).join(', ')}</p>` : ''}
+    <p class="muted small">One PDF with a report for each location, emailed to the PM with a copy to you. If you are offline it waits on this device and sends itself when you are back online.</p></div></div>
+   <div class="card">${signBlock('sign', 'Initials', 'Printed on the report for every location.', d.sign, ed)}</div>
+   ${ed ? `<div class="sticky-actions"><button type="button" class="btn" data-act="cdpdf">Preview PDF</button><button type="button" class="btn pri" data-act="cdsubmit" ${pr.length ? 'disabled' : ''}>Submit to PM</button></div>` : ''}`;
+}
+
+/* ---------- Admin > C&D sites ---------- */
+async function cdSaveSites(sites) { const old = S.cfg.cdsites, data = {sites: sites.slice().sort((a, b) => a.site.localeCompare(b.site))}; try { await saveCfg('cdsites', data); } catch (e) { S.cfg.cdsites = old; throw e; } }
+function viewCdSites(app) {
+  if (!isAdmin()) return go('home', null, true); const all = cdList(), end = all.filter(s => s.ended).length, q = (LS.get('cdsq') || '').toLowerCase(), shown = all.filter(s => !q || [s.site, s.region, s.province, s.company, s.projectNo, ...(s.locs || []).map(l => l.sid)].join(' ').toLowerCase().includes(q)).sort((a, b) => !!a.ended - !!b.ended || a.site.localeCompare(b.site));
+  app.innerHTML = `<button class="btn sm" data-go="admin">← Admin</button><div class="row" style="justify-content:space-between"><h1>C&amp;D sites</h1><button class="btn pri" data-act="cdsiteadd">+ Add site</button></div>
+  <p class="lead">Choosing one of these sites on a C&amp;D Monitoring sheet fills in its project details, wells and ponds. When a contract ends, end the site: it leaves the pick list, and sheets already made don’t change.</p>
+  <div class="row"><input type="search" id="cdsq" placeholder="Search site, company, project, sample ID" value="${esc(LS.get('cdsq') || '')}" style="max-width:360px"><button class="btn" data-act="cdsitex">⇩ ${all.length ? 'Save as a spreadsheet' : 'Get a blank spreadsheet'}</button><label class="btn">⇧ Load a spreadsheet<input type="file" id="cdi" accept=".xlsx,.xls,.csv" hidden></label></div>
+  <p class="muted small">${all.length - end} current${end ? `, ${end} ended` : ''}. Loading a spreadsheet adds new sites and updates the sites named in it. Other sites stay as they are.</p>
+  <div class="list">${shown.length ? shown.map(s => { const k = (s.locs || []).length; return `<div class="item" style="cursor:default;flex-wrap:wrap${s.ended ? ';opacity:.75' : ''}"><div class="grow" style="min-width:200px"><div class="t">${esc(s.site)}${s.projectNo ? ' · ' + esc(s.projectNo) : ''} ${s.ended ? '<span class="chip draft">Ended</span>' : ''}</div><div class="muted small">${esc([s.company, s.region, s.province].filter(Boolean).join(' · '))}</div><div class="muted small">${k ? `${k} location${k === 1 ? '' : 's'}: ${esc(s.locs.map(l => l.sid).join(', '))}` : 'No sample locations yet'}</div></div><div class="row" style="gap:6px"><button class="btn sm" data-act="cdsiteedit" data-id="${esc(s.id)}">Edit</button><button class="btn sm ${s.ended ? '' : 'warn'}" data-act="cdsiteend" data-id="${esc(s.id)}">${s.ended ? 'Make current' : 'End'}</button></div></div>`; }).join('') : `<div class="empty">${all.length ? 'Nothing matches.' : 'No sites yet. Add one, or load a spreadsheet.'}</div>`}</div>`;
+  $('#cdsq').oninput = e => { LS.set('cdsq', e.target.value); const pos = e.target.selectionStart; viewCdSites(app); const i = $('#cdsq'); i.focus(); i.setSelectionRange(pos, pos); };
+  const f = $('#cdi'); f.onchange = async () => { const file = f.files[0]; f.value = ''; if (!file) return; try {
+    const L = await cdReadSites(file), now = cdList(), upd = L.filter(s => now.some(z => cdKey(z.site) === cdKey(s.site))), nw = L.length - upd.length, n = L.reduce((a, s) => a + s.locs.length, 0);
+    if (!await ask('Load these sites?', `The file has ${L.length} site${L.length === 1 ? '' : 's'} with ${n} sample location${n === 1 ? '' : 's'}: ${nw} new, ${upd.length} already on the list.${upd.length ? ' For those already on the list, the details and locations are replaced with what’s in the file.' : ''}`, 'Load')) return;
+    const out = now.map(z => { const s = L.find(k => cdKey(k.site) === cdKey(z.site)); return s ? {...z, ...s, id: z.id, ended: s.ended == null ? !!z.ended : s.ended} : z; }).concat(L.filter(s => !upd.includes(s)).map(s => ({...s, ended: !!s.ended}))); await cdSaveSites(out); toast('Site list saved.'); render(); } catch (x) { toast(x.message || String(x), 7000); } };
+}
+function cdSiteForm(s) {
+  const isNew = !s, d = s ? clone(s) : {id: uid(), site: '', region: '', province: '', company: '', projectNo: '', ended: false, locs: [{}]}, L = d.locs = d.locs || [];
+  const inp = (k, l, r) => `<label class="f">${l}${r ? ' <span class="req">*</span>' : ''}<input type="text" data-k="${k}" value="${esc(d[k] || '')}"></label>`;
+  const m = modal(`<div class="mhead"><h2>${isNew ? 'Add a C&amp;D site' : 'Edit ' + esc(s.site)}</h2><button class="iconbtn" data-x aria-label="Close">✕</button></div><div class="grid2">${inp('site', 'Site name', 1)}${inp('projectNo', 'Project #')}${inp('company', 'Company name')}${inp('region', 'Region')}${inp('province', 'Province')}</div>
+   <h3 style="margin-bottom:6px">Wells and surface water locations</h3><div id="cdlocs"></div><button type="button" class="btn sm" data-add>+ Add location</button><p class="err" id="cde"></p>
+   <div class="row" style="justify-content:space-between">${isNew ? '<span></span>' : '<button type="button" class="btn warn" data-del>Delete site</button>'}<div class="row"><button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn pri" data-save>Save</button></div></div>`);
+  const draw = () => { $('#cdlocs', m).innerHTML = L.map((l, i) => `<div class="cdl" data-i="${i}">${[['sid', 'Sample ID'], ['type', 'Sample type'], ['drill', 'Drilling date'], ['east', 'Easting'], ['north', 'Northing']].map(([k, n]) => `<label>${n}${k === 'type' ? `<select data-l="type"><option value="">Choose…</option>${['Surface Water', 'Groundwater'].map(o => `<option ${l.type === o ? 'selected' : ''}>${o}</option>`).join('')}</select>` : `<input type="text" data-l="${k}" value="${esc(l[k] || '')}" ${k === 'east' || k === 'north' ? 'inputmode="decimal"' : ''}>`}</label>`).join('')}<button type="button" class="btn sm warn" data-rm aria-label="Remove location">✕</button></div>`).join('') || '<p class="muted small">None yet.</p>'; }; draw();
+  const keep = e => { const t = e.target; if (t.dataset.k) d[t.dataset.k] = t.value; if (t.dataset.l) L[+t.closest('.cdl').dataset.i][t.dataset.l] = t.value; }; m.addEventListener('input', keep); m.addEventListener('change', keep);
+  const err = x => { $('#cde', m).textContent = x; };
+  m.addEventListener('click', async e => { const t = e.target; err(''); if (t.closest('[data-x]')) return closeModal();
+    if (t.closest('[data-add]')) { L.push({type: (L[L.length - 1] || {}).type || ''}); draw(); const z = $$('.cdl', m).pop(); if (z) $('input', z).focus(); }
+    if (t.closest('[data-rm]')) { L.splice(+t.closest('.cdl').dataset.i, 1); draw(); }
+    if (t.closest('[data-del]')) { if (await ask('Delete this site?', `${s.site} and its ${(s.locs || []).length} saved locations will be deleted from the list. Sheets already made don’t change. To keep it for later, use End instead.`, 'Delete', 1)) { try { await cdSaveSites(cdList().filter(z => z.id !== s.id)); toast('Site deleted.'); render(); } catch (x) { /* already shown */ } } return; }
+    if (!t.closest('[data-save]')) return;
+    ['site', ...CD_SITE].forEach(k => { d[k] = watT(d[k]); }); const locs = L.map(l => Object.fromEntries(['sid', ...CD_LOC].map(k => [k, watT(l[k])]))).filter(l => l.sid || l.drill || l.east || l.north), ids = locs.map(l => cdKey(l.sid)), dup = locs.find((l, i) => ids.indexOf(cdKey(l.sid)) !== i);
+    if (!d.site) return err('Enter the site name.'); if (cdList().some(z => z.id !== d.id && cdKey(z.site) === cdKey(d.site))) return err('A site with that name is already on the list.'); if (locs.some(l => !l.sid)) return err('Every location needs a sample ID.'); if (dup) return err(`${dup.sid} is entered twice.`); const nt = locs.find(l => !l.type); if (nt) return err(`Choose the sample type for ${nt.sid}.`);
+    d.locs = locs; try { await cdSaveSites([...cdList().filter(z => z.id !== d.id), d]); closeModal(); toast('Site saved.'); render(); } catch (x) { err(x.message || String(x)); } });
+}
+async function cdWriteSites() {
+  await ensureXlsx(); const X = window.XLSX, ws = X.utils.aoa_to_sheet([CD_COLS.map(c => c[1]), ...cdList().flatMap(s => (s.locs && s.locs.length ? s.locs : [{}]).map(l => CD_COLS.map(([k]) => k === 'now' ? (s.ended ? 'No' : 'Yes') : (k in l ? l[k] : s[k]) || '')))]), wb = X.utils.book_new();
+  ws['!cols'] = CD_COLS.map(() => ({wch: 20})); X.utils.book_append_sheet(wb, ws, 'C&D sites'); saveFile(new Blob([X.write(wb, {bookType: 'xlsx', type: 'array'})], {type: PHL_XLSX}), 'Hive-Notes CD sites.xlsx');
+}
+async function cdReadSites(file) {
+  await ensureXlsx(); const X = window.XLSX, wb = X.read(await file.arrayBuffer(), {type: 'array', cellDates: false, cellNF: true}), T = {site: /^site/, region: /^region/, province: /^prov/, company: /company|client/, projectNo: /project\s*(#|no|num)/, sid: /sample\s*id|well\s*id|^location|monitoring well/, drill: /drill/, type: /type/, east: /east/, north: /north/, now: /^(current|active)/};
+  for (const name of wb.SheetNames) { const A = X.utils.sheet_to_json(wb.Sheets[name], {header: 1, raw: false, defval: ''}), h = A.findIndex(r => r.some(c => T.site.test(String(c).trim().toLowerCase())) && r.some(c => T.sid.test(String(c).trim().toLowerCase()))); if (h < 0) continue;
+    const at = {}; for (const k in T) at[k] = A[h].findIndex((c, i) => !Object.values(at).includes(i) && T[k].test(String(c).trim().toLowerCase()));
+    const L = A.slice(h + 1).map(r => { const o = {}; for (const k in T) o[k] = at[k] < 0 ? '' : watT(r[at[k]]); o.type = cdType(o.type) || o.type; return o; }).filter(r => r.site); if (!L.length) throw new Error('The file has headings but no sites.');
+    const m = new Map(); L.forEach(r => { const q = cdKey(r.site); if (!m.has(q)) m.set(q, {id: uid(), site: r.site, region: r.region, province: r.province, company: r.company, projectNo: r.projectNo, ended: r.now ? /^(n|0|false|ended)/i.test(r.now) : null, locs: []}); const s = m.get(q); if (!r.sid) return; if (s.locs.some(l => cdKey(l.sid) === cdKey(r.sid))) throw new Error(`${r.sid} at ${r.site} is in the file twice.`); s.locs.push(Object.fromEntries(['sid', ...CD_LOC].map(k => [k, r[k]]))); }); return [...m.values()]; }
+  throw new Error('No site list found. The first row needs the headings “Site Name” and “Sample ID”. Use “Get a blank spreadsheet” to see the layout.');
+}
+
+/* ---------- events ---------- */
+document.addEventListener('input', e => { const t = e.target; if (!P || !isCd(P) || S.view !== 'plan' || !t.closest('#pform')) return;
+  if (t.matches('[data-cdname]')) { const b = $('.steps .on'), i = (P.data.samples || []).findIndex(x => x.id === cdTab(P)); if (b) b.textContent = t.value.trim() || `Sample ${i + 1}`; }
+  if (t.dataset.f === 'site') $('h1').textContent = t.value || 'New monitoring event'; });
+document.addEventListener('change', e => { const t = e.target; if (!P || !isCd(P) || S.view !== 'plan' || !t.closest('#pform')) return; const d = P.data, again = () => { touch(); const y = scrollY; render(); scrollTo(0, y); };
+  if (t.matches('[data-cdsite]') && t.value) { const r = cdSites().find(s => cdKey(s.site) === t.value); if (r) { d.site = r.site; CD_SITE.forEach(k => { d[k] = r[k] || ''; }); again(); } }
+  else if (t.dataset.f === 'site') { const r = cdSites().find(s => cdKey(s.site) === cdKey(t.value)); if (r) CD_SITE.forEach(k => { if (!watT(d[k])) d[k] = r[k] || ''; }); again(); }
+  else if (t.matches('[data-cdloc]') && t.value) { const x = cdCur(), r = cdLocs(d.site).find(s => cdKey(s.sid) === t.value); if (x && r) { x.sid = r.sid; CD_LOC.forEach(k => { x[k] = k === 'type' ? cdType(r.type) : r[k] || ''; }); again(); } }
+  else if (t.matches('[data-cdre]')) { setPath(d, t.dataset.f, t.value); again(); }
+  else if (t.matches('[data-cdper]') && t.value) { const s = staffById(t.value), cur = watT(d.samplers); if (s && !cur.includes(s.full_name)) d.samplers = (cur ? cur + ', ' : '') + s.full_name; again(); } });
+document.addEventListener('click', e => { const t = e.target.closest('[data-cdt]'); if (t && P && isCd(P)) { LS.set('cdtab:' + P.id, t.dataset.cdt); render(); scrollTo(0, 0); } });
+async function cdClick(act, a) {
+  const again = () => { touch(); const y = scrollY; render(); scrollTo(0, y); };
+  switch (act) {
+    case 'newcd': newCd(); return true;
+    case 'dupcd': newCd(P); toast('Copied the site and its locations. Readings and photos start blank.', 4500); return true;
+    case 'cdsiteadd': cdSiteForm(); return true;
+    case 'cdsiteedit': cdSiteForm(cdList().find(s => s.id === a.dataset.id)); return true;
+    case 'cdsiteend': { const s = cdList().find(z => z.id === a.dataset.id); if (s) { await cdSaveSites(cdList().map(z => z === s ? {...s, ended: !s.ended} : z)); toast(s.ended ? `${s.site} is back in the pick list.` : `${s.site} is out of the pick list.`); render(); } return true; }
+    case 'cdsitex': try { await cdWriteSites(); } catch (x) { toast(x.message || String(x), 5000); } return true;
+    case 'cdadd': { const last = (P.data.samples || []).slice(-1)[0] || {}, x = cdSample({type: last.type || '', pvcU: last.pvcU || 'cm', gsU: last.gsU || 'cm'}); (P.data.samples = P.data.samples || []).push(x); LS.set('cdtab:' + P.id, x.id); touch(); render(); scrollTo(0, 0); return true; }
+    case 'cdaddall': { const d = P.data, have = new Set(d.samples.map(x => cdKey(x.sid))), add = cdLocs(d.site).filter(r => !have.has(cdKey(r.sid))); d.samples = d.samples.filter(x => !cdBlank(x)).concat(add.map(r => cdSample({sid: r.sid, drill: r.drill || '', type: cdType(r.type), east: r.east || '', north: r.north || ''}))); again(); toast(`Added ${add.length} location${add.length === 1 ? '' : 's'}.`); return true; }
+    case 'cddel': { const x = cdCur(); if (!x || !await ask('Remove location?', `Remove ${watT(x.sid) || 'this location'} and everything recorded for it, including its photos?`, 'Remove', 1)) return true; P.data.samples = P.data.samples.filter(z => z.id !== x.id); touch(); for (let k; (k = (P.data.photos || []).findIndex(p => p.pt === x.id)) >= 0;) await removeObsPhoto(k); LS.set('cdtab:' + P.id, (P.data.samples[0] || {}).id || 'info'); render(); scrollTo(0, 0); return true; }
+    case 'cdrunadd': { const x = cdCur(); if (x) { (x.runs = x.runs || []).push({id: uid(), t: watNow()}); again(); const l = $$('.cdr').pop(); if (l) l.querySelectorAll('input')[1].focus({preventScroll: true}); } return true; }
+    case 'cdrundel': { const x = cdCur(); if (x) { x.runs = (x.runs || []).filter(r => r.id !== a.dataset.id); again(); } return true; }
+    case 'cdlast': { const x = cdCur(), r = x && (x.runs || []).slice(-1)[0]; if (r) { x.st = x.st || {}; CD_ST.forEach(([k]) => { if (watT(r[k])) x.st[k] = r[k]; }); again(); } return true; }
+    case 'cdna': { const x = cdCur(), k = a.dataset.k; if (x) { x.st = x.st || {}; x.st[k] = x.st[k] === 'N/A' ? '' : 'N/A'; const i = $(`[data-cdst="${k}"]`); if (i) i.value = x.st[k]; touch(); } return true; }
+    case 'cdpdf': toast('Building the PDF…', 2000); try { saveFile(await cdPdf(P), cdName(P)); } catch (e) { console.error(e); toast(e.message || String(e), 6000); } return true;
+    case 'cdsubmit': submitCd(); return true;
+  }
+  return false;
+}
+
+/* ---------- PDF: tables like the previous field app's report ---------- */
+const cdName = n => `${watT(n.data.projectNo) || 'Project'} - ${n.data.date || today()} - ${watT(n.data.site) || 'Site'} - C&D Monitoring.pdf`.replace(/[\\/:*?"<>|]/g, '-');
+async function cdPdf(n) {
+  const d = n.data; if (!(d.samples || []).length) throw new Error('Add a sample location first.');
+  const {jsPDF} = window.jspdf, doc = new jsPDF({unit: 'pt', format: 'letter', compress: true}), W = 612, H = 792, M = 42, LW = 158, VW = W - 2 * M - LW, TOP = 118, BOT = H - 50, tx = watTx; let y = TOP, open = false, head = null;
+  const page = () => { if (open) doc.addPage(); open = true; y = TOP; pdfLogo(doc, M, 22, 54); doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(30); doc.text(`Sampling Program - ${String(d.date || today()).slice(0, 4)}`, W - M, 32, {align: 'right'}); doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.setTextColor(0, 160, 225); doc.text(CD_TITLE, M, 104); };
+  const drawHead = () => { y += 6; doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.setTextColor(0, 160, 225); doc.text(head, M, y + 11); y += 17; head = null; };
+  const cellRow = (lb, h, body) => { if (y + h + (head ? 23 : 0) > BOT && y > TOP) page(); if (head) drawHead(); doc.setDrawColor(200); doc.setLineWidth(0.6); doc.setFillColor(243, 243, 243); doc.rect(M, y, LW, h, 'FD'); doc.rect(M + LW, y, VW, h, 'S'); doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor(30); if (lb.length) doc.text(lb, M + 6, y + 12, {lineHeightFactor: 1.2}); body(M + LW + 6, y); y += h; };
+  const split = (t, w, b) => { doc.setFont('helvetica', b ? 'bold' : 'normal'); doc.setFontSize(8.5); return doc.splitTextToSize(tx(t), w); };
+  const row = (l, val) => { let lb = split(l, LW - 12, 1), L = watT(val) ? split(val, VW - 12) : ['–']; do { const part = L.slice(0, 55); L = L.slice(55); cellRow(lb, Math.max(lb.length, part.length) * 10.2 + 8, (x, yy) => { doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(50); doc.text(part, x, yy + 12, {lineHeightFactor: 1.2}); }); lb = []; } while (L.length); };
+  const pics = async (l, list, per) => { if (!list.length) return row(l, ''); let lb = split(l, LW - 12, 1); for (const r of await smpPics(doc, list, VW - 12, per === 1 ? 190 : 130, per)) { cellRow(lb, Math.max(r.h + 8, lb.length * 10.2 + 8), (x, yy) => r.draw(x, yy + 5)); lb = []; } };
+  const u = (v, un) => watT(v) ? (/^[<>~]?\s*[-\d.,]+$/.test(watT(v)) && un ? `${watT(v)} ${un}` : watT(v)) : '';
+  const sg = d.sign && d.sign.sig ? await watTrim(d.sign.sig) : null;
+  for (const [i, x] of d.samples.entries()) {
+    page(); const gw = cdGw(x), ph = s => watPh(d, x.id, s), st = x.st || {};
+    head = 'Project Details'; row('Site Name:', d.site); row('Region:', d.region); row('Province:', d.province); row('Company Name:', d.company); row('Project #:', d.projectNo); row('Date:', d.date ? obsDate(d.date) : ''); row('Name(s) of Sampler(s):', d.samplers);
+    head = 'Sample Location'; row('Monitoring Well / Surface Water Sample ID:', watLabel(x, i)); row('Drilling Date:', watT(x.drill) || (gw ? '' : 'N/A')); row('Sample Type:', x.type); row('Easting Coordinate:', x.east); row('Northing Coordinate:', x.north);
+    head = 'Pre-Sampling Observations'; await pics('Photo of Sample Location (w/ Lock and Whiteboard for MWs):', ph('cloc'), 1);
+    if (gw) { row('Is a lock for the well casing present?', x.lock); row('Is the monitoring well in good condition?', x.good); if (x.good === 'No') { await pics('Photo(s) of Defects or Abnormalities:', ph('cdef'), 2); row('Details About Well Condition:', x.defects); } }
+    await pics('Photo(s) of Surrounding Areas:', ph('carea'), 2);
+    if (gw) { row('Distance from top of PVC to top of well casing:', u(x.pvc, x.pvcU)); row('Distance from top of well casing to ground surface:', u(x.gs, x.gsU)); row('Is PVC above or below well casing?', x.pvcPos); }
+    row('Is water present in well/at SW location?', x.water); if (gw) row('Total Well Depth:', u(x.depth, 'mbPVC'));
+    const runs = (x.runs || []).filter(r => ['dtw', 'ph', 'doc', 'spc', 'temp'].some(k => watT(r[k])));
+    if (cdWet(x)) {
+      if (gw && runs.length) { const C = [['t', 'Time'], ['dtw', 'Depth (mbPVC)'], ['ph', 'pH'], ['doc', 'DO (mg/L)'], ['spc', 'SPC (mS/cm)'], ['temp', 'Temp (°C)']], cw = (W - 2 * M) / 6, line = (vals, b) => { if (y + 17 + (head ? 23 : 0) > BOT) { page(); if (!b) line(C.map(c => c[1]), 1); } if (head) drawHead(); vals.forEach((t, k) => { doc.setDrawColor(200); doc.setLineWidth(0.6); if (b) { doc.setFillColor(243, 243, 243); doc.rect(M + k * cw, y, cw, 17, 'FD'); } else doc.rect(M + k * cw, y, cw, 17, 'S'); doc.setFont('helvetica', b ? 'bold' : 'normal'); doc.setFontSize(8.5); doc.setTextColor(b ? 30 : 50); doc.text(tx(t), M + k * cw + 6, y + 12); }); y += 17; };
+        head = 'Well Stabilization Data'; if (y + 23 + 34 > BOT) page(); line(C.map(c => c[1]), 1); runs.forEach(r => line(C.map(([k]) => k === 't' ? watTime(r.t) : watT(r[k])))); }
+      head = 'Stabilized Parameters'; row('Groundwater Encountered?', gw ? x.gwenc : 'N/A'); cdNeed(x).forEach(([k, l, un]) => row(k === 'dtw' ? l + ':' : `Stabilized ${l}:`, u(st[k], un)));
+    }
+    head = 'Sampling Requirements'; row('Can the sample be collected?', x.can); if (x.can === 'No') row('Why not?', x.why); row('Comments on water quality/appearance (e.g., colour, presence of sediment, etc.):', x.look); row('Is a field duplicate being taken?', x.dup); if (x.can !== 'No' || ph('proc').length) await pics('Photo of Sampling Process (or Completed Samples):', ph('proc'), 1);
+    if (y + 23 + (watT(x.more) ? 30 : 0) + 70 > BOT) page(); head = 'Closing Remarks'; if (watT(x.more)) row('Final Comments:', x.more);
+    if (sg) { const q = doc.getImageProperties(sg), k = Math.min(200 / q.width, 46 / q.height, 0.6); cellRow(['Initials'], q.height * k + 24, (xx, yy) => { doc.addImage(sg, 'PNG', xx, yy + 5, q.width * k, q.height * k, 'sign', 'FAST'); doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(50); doc.text(tx(d.sign.name), xx, yy + q.height * k + 16); }); } else row('Initials', '');
+  }
+  const N = doc.getNumberOfPages(); for (let k = 1; k <= N; k++) { doc.setPage(k); doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(40); doc.text(`Page ${k} of ${N}`, W - M, H - 26, {align: 'right'}); }
+  doc.setProperties({title: `${CD_TITLE} – ${tx(d.site)}`, author: 'Hive Engineering'}); return doc.output('blob');
+}
+async function submitCd() {
+  const pr = cdProblems(P); if (pr.length) { toast('Fill in the missing items first.'); return; }
+  const pm = staffById(P.pm), list = mailList('cd');
+  if (!await ask('Submit C&D monitoring?', `The PDF will be emailed to ${pm.full_name} (${pm.email}), with a copy to you${list.length ? ' and ' + list.length + ' other' + (list.length > 1 ? 's' : '') : ''}. You won’t be able to edit it unless you reopen it.`, 'Submit')) return;
+  let blob; try { toast('Building the PDF…', 2500); blob = await cdPdf(P); } catch (e) { toast(e.message || String(e), 6000); return; }
+  P.status = 'submitted'; P.submitted_at = new Date().toISOString(); P.data.submittedBy = S.me.id; P.email_error = null; touch();
+  if (S.mode === 'demo') { P._dirty = false; await saveNotes(); render(); const n = P, m = modal(`<div class="mhead"><h2>Email that would be sent</h2><button class="iconbtn" data-x aria-label="Close">✕</button></div><div class="band small">Demo mode – nothing was sent. With the server set up this goes out automatically.</div><p><b>To:</b> ${esc(pm.full_name)} &lt;${esc(pm.email)}&gt;<br><b>Subject:</b> ${esc(n.data.site)} - ${esc(n.data.projectNo)} - C&amp;D Site Water Quality Monitoring</p><p><b>Attachment:</b> ${esc(cdName(n))}</p><div class="row"><button class="btn pri" id="dl">Download the PDF</button><button class="btn" data-x>Close</button></div>`, 'narrow'); $('#dl', m).onclick = () => saveFile(blob, cdName(n)); m.addEventListener('click', e => { if (e.target.closest('[data-x]')) closeModal(); }); return; }
   P._queued = true; S.outbox = S.outbox.filter(o => o.id !== P.id); S.outbox.push({id: P.id, pdf: blob, ext: 'pdf'});
   await DB.set(key('outbox'), S.outbox); await saveNotes(); render();
   if (S.online) { toast('Sending…'); await sync(); const n = S.notes[P.id]; toast(n && !n._queued ? 'Submitted and emailed to ' + pm.full_name : 'Saved. It will retry sending.', 5000); render(); }
@@ -4474,6 +4744,7 @@ function viewAdmin(app) {
    <button class="tile" data-go="docs"><b>SOP / SWP documents</b><span class="muted">${S.cfg.register.filter(r => r.file && r.status !== 'Retired').length} of ${S.cfg.register.filter(r => r.status !== 'Retired').length} have a file · upload on a PC</span></button>
    <button class="tile" data-go="templates"><b>Templates</b><span class="muted">${S.cfg.templates.length} templates</span></button>
    <button class="tile" data-go="emergency"><b>Emergency numbers</b><span class="muted">${S.cfg.emergency.communities.length} communities</span></button>
+   <button class="tile" data-go="cdsites"><b>C&amp;D sites</b><span class="muted">${cdList().filter(x => !x.ended).length} current · wells, ponds and project details</span></button>
    <button class="tile" data-go="texts"><b>Form wording</b><span class="muted">Purpose, notes, sign-off and email text</span></button>
    <button class="tile" data-go="mailing"><b>Report email lists</b><span class="muted">${MAIL_SECTIONS.map(([k, l]) => `${l}: ${mailList(k).length}`).join(' · ')}</span></button></div>
   <div class="row" style="justify-content:space-between"><h2>Staff (${st.length})</h2><button class="btn pri" data-act="addstaff">+ Add staff</button></div>
@@ -4538,7 +4809,7 @@ function inviteInfo(s) {
   m.addEventListener('click', e => { if (e.target.closest('[data-x]')) closeModal(); });
 }
 /* ---------- default email lists: who always gets a copy of each section's reports ---------- */
-const MAIL_SECTIONS = [['safety', 'Safety plans'], ['esa', 'Phase I ESA'], ['hazmat', 'HazMat'], ['observation', 'Observation reports'], ['notes', 'General notes'], ['wetlands', 'Wetland delineations'], ['water', 'Water sampling']];
+const MAIL_SECTIONS = [['safety', 'Safety plans'], ['esa', 'Phase I ESA'], ['hazmat', 'HazMat'], ['observation', 'Observation reports'], ['notes', 'General notes'], ['wetlands', 'Wetland delineations'], ['water', 'Water sampling'], ['cd', 'C&D monitoring']];
 const EMAIL_RE = /^[^\s@,;<>]+@[^\s@,;<>]+\.[a-z]{2,}$/i;
 const parseEmails = t => [...new Set(String(t || '').split(/[\s,;]+/).map(x => x.trim().toLowerCase()).filter(Boolean))];
 const mailList = sec => ((S.cfg.mailing || {})[sec] || []);
@@ -4594,6 +4865,7 @@ document.addEventListener('click', async e => {
   if (await gnClick(act, a, i)) return;
   if (await wetClick(act, a, i)) return;
   if (await watClick(act, a)) return;
+  if (await cdClick(act, a)) return;
   if (P && (isObs(P) || isGn(P)) && await phlClick(act, a)) return;
   switch (act) {
     case 'menu': openMenu(); break;
@@ -4626,7 +4898,7 @@ document.addEventListener('click', async e => {
     case 'reviewed': P.status = 'reviewed'; P.reviewed_at = new Date().toISOString(); P.reviewed_by = S.me.id; P._dirty = true; await saveNotes(); queueSync(200); render(); toast('Marked reviewed'); break;
     case 'reopen': if (await ask('Reopen to edit?', 'The plan goes back to draft. Submit it again when you are done, and the PM gets the new version.', 'Reopen')) { P.status = 'draft'; touch(); render(); } break;
     case 'dup': newPlan(P); toast('Copied. Signatures and dates were cleared.'); break;
-    case 'delplan': if (await ask('Delete plan?', 'This deletes the plan for everyone. It can’t be undone.', 'Delete', 1)) { if (S.mode === 'demo' || P._local) delete S.notes[P.id]; else { P._deleted = true; } S.outbox = S.outbox.filter(o => o.id !== P.id); await DB.set(key('outbox'), S.outbox); await saveNotes(); queueSync(200); if (isObs(P) || isHaz(P) || isGn(P)) { for (const ph of [...(P.data.photos || []), ...(P.data.sitePhotos || [])]) { try { await DB.set(phKey(ph.id), undefined); } catch (e) {} } if (S.mode === 'live' && S.online) { const paths = (P.data.photos || []).map(x => x.path).filter(Boolean); if (paths.length) Live.sb.storage.from('hn-photos').remove(paths).catch(() => {}); } go(isHaz(P) ? 'hazlist' : isGn(P) ? 'gnlist' : 'obslist', null, true); } else go(isWet(P) ? 'wetlist' : isWat(P) ? 'watlist' : 'list', null, true); } break;
+    case 'delplan': if (await ask('Delete plan?', 'This deletes the plan for everyone. It can’t be undone.', 'Delete', 1)) { if (S.mode === 'demo' || P._local) delete S.notes[P.id]; else { P._deleted = true; } S.outbox = S.outbox.filter(o => o.id !== P.id); await DB.set(key('outbox'), S.outbox); await saveNotes(); queueSync(200); if (isObs(P) || isHaz(P) || isGn(P)) { for (const ph of [...(P.data.photos || []), ...(P.data.sitePhotos || [])]) { try { await DB.set(phKey(ph.id), undefined); } catch (e) {} } if (S.mode === 'live' && S.online) { const paths = (P.data.photos || []).map(x => x.path).filter(Boolean); if (paths.length) Live.sb.storage.from('hn-photos').remove(paths).catch(() => {}); } go(isHaz(P) ? 'hazlist' : isGn(P) ? 'gnlist' : 'obslist', null, true); } else go(isWet(P) ? 'wetlist' : isWat(P) ? 'watlist' : isCd(P) ? 'cdlist' : 'list', null, true); } break;
     // library
     case 'libadd': LIB.unshift({id: 'L' + uid().slice(0, 8), name: '', kind: 'Activity', loc: 'Field', desc: '', resp: 'Employee', risk: '', control: '', residual: '', active: true}); LS.set('libq', ''); viewLibrary($('#app')); $('[data-li="0"] textarea').focus(); break;
     case 'libdel': if (!libFilled(LIB[i])) { LIB.splice(i, 1); viewLibrary($('#app')); $$('[data-act=libsave],[data-act=libundo]').forEach(b => b.disabled = JSON.stringify(LIB) === JSON.stringify(S.cfg.library)); break; } if (await ask('Delete row?', `Delete “${LIB[i].name}” from the library? Plans that already use it keep their copy. (Untick “In use” instead to hide it without deleting.)`, 'Delete', 1)) { LIB.splice(i, 1); viewLibrary($('#app')); } break;
@@ -4666,7 +4938,7 @@ document.addEventListener('click', async e => {
 });
 function promptText(title, label, val) { return new Promise(res => { const m = modal(`<h2>${esc(title)}</h2><form id="pt"><label class="f">${esc(label)}<input type="text" id="ptv" value="${esc(val || '')}" required></label><div class="row" style="justify-content:flex-end;margin-top:12px"><button type="button" class="btn" data-x>Cancel</button><button class="btn pri">OK</button></div></form>`, 'narrow'); $('#ptv', m).focus(); m.addEventListener('click', e => { if (e.target.closest('[data-x]')) { closeModal(); res(null); } }); $('#pt', m).onsubmit = e => { e.preventDefault(); const v = $('#ptv', m).value.trim(); closeModal(); res(v); }; }); }
 
-const VIEWS = {home: viewHome, list: viewList, plan: viewPlan, library: viewLibrary, docs: viewDocs, templates: viewTemplates, emergency: viewEmergency, admin: viewAdmin, texts: viewTexts, mailing: viewMailing, obslist: viewObsList, hazlist: viewHazList, gnlist: viewGnList, wetlist: viewWetList, watlist: viewWatList};
+const VIEWS = {home: viewHome, list: viewList, plan: viewPlan, library: viewLibrary, docs: viewDocs, templates: viewTemplates, emergency: viewEmergency, admin: viewAdmin, texts: viewTexts, mailing: viewMailing, obslist: viewObsList, hazlist: viewHazList, gnlist: viewGnList, wetlist: viewWetList, watlist: viewWatList, cdlist: viewCdList, cdsites: viewCdSites};
 
 /* ---------- demo sample ---------- */
 function seedDemoNotes() {
