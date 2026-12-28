@@ -95,6 +95,8 @@ input:disabled,textarea:disabled,select:disabled{opacity:.85;background:transpar
 .ot svg{width:18px;height:18px}.ot svg.wide{width:26px}.ot.on{background:var(--navy);color:#fff}
 @media(max-width:900px){.top{flex-wrap:wrap;row-gap:4px}.opent{order:9;flex:1 0 100%}}
 /* water sampling, C&D */
+.dev{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,220px);gap:12px;align-items:center;border-top:1px solid var(--line);padding:8px 0;font-weight:600;min-height:58px}.dev:first-of-type{border-top:0}.dev input[type=text]{margin:0}.pin{border-top:1px solid var(--line);margin-top:8px;padding-top:10px}
+@media(max-width:700px){.dev{grid-template-columns:minmax(0,1fr) minmax(0,150px)}}
 .wpb .face{min-height:36px;padding:4px 8px;font-size:13px;margin:0}.cdr{display:grid;grid-template-columns:repeat(6,minmax(0,1fr)) 42px;gap:8px;align-items:end;margin-bottom:10px}.cdr label{font-size:12.5px;font-weight:600;color:var(--muted)}.cdr input{margin:0;min-height:42px;padding-left:8px;padding-right:4px;color:var(--ink)}@media(max-width:700px){.cdr{grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--line);border-radius:10px;padding:10px}.cdr .btn{grid-column:3;justify-self:end}}
 .cdl{display:grid;grid-template-columns:1.2fr 1.3fr 1fr 1.1fr 1.1fr 42px;gap:8px;align-items:end;margin-bottom:10px}.cdl label{font-size:12.5px;font-weight:600;color:var(--muted);min-width:0}.cdl input,.cdl select{margin:0;min-height:42px;padding-left:8px;padding-right:4px;color:var(--ink);width:100%}@media(max-width:700px){.cdl{grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:10px;padding:10px}.cdl .btn{justify-self:end}}
 @media(max-width:480px){.top{gap:4px 6px}.top .brand{padding:4px 0}.top .badge{font-size:12px;padding:4px 8px;white-space:nowrap}.top .ver{font-size:11px}}
@@ -301,7 +303,7 @@ details>summary{cursor:pointer;font-weight:600;min-height:36px;display:flex;alig
 <script>
 {
 'use strict';
-const VERSION = '0.13.0';
+const VERSION = '0.13.1';
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -4007,7 +4009,7 @@ const watNow = () => { const t = new Date(); return `${String(t.getHours()).padS
 const watTime = t => { const m = /^(\d\d):(\d\d)/.exec(t || ''); return m ? `${(+m[1] + 11) % 12 + 1}:${m[2]} ${+m[1] < 12 ? 'AM' : 'PM'}` : ''; };
 const watLabel = (x, i) => watT(x.sid) || `Sample ${i + 1}`;
 const watDay = d => (d.samples || []).map(x => x.date).filter(Boolean).sort()[0] || '';
-const watSample = (f = {}) => ({id: uid(), sid: '', type: '', date: today(), time: watNow(), wellCond: '', defects: '', pvc: '', pvcU: 'cm', gs: '', gsU: 'cm', wl: '', wlU: 'm', purged: '', vols: '', look: '', ysi: {}, more: '', ...f});
+const watSample = (f = {}) => ({id: uid(), sid: '', type: '', date: today(), time: watNow(), wellCond: '', defects: '', pvc: '', pvcU: 'cm', gs: '', gsU: 'cm', wl: '', wlU: 'm', purged: '', vols: '', look: '', devVol: '', devAct: '', devRec: '', gps: {}, ysi: {}, more: '', ...f});
 
 /* ---------- list, new, copy ---------- */
 function viewWatList(app) {
@@ -4046,7 +4048,7 @@ function watProblems(n) {
 function watWarnings(n) {
   const out = []; (n.data.samples || []).forEach((x, i) => { const y = x.ysi || {}, L = watLabel(x, i), v = k => wetN(y[k]), m = [];
     if (v('ph') != null && (v('ph') > 14 || v('ph') < 1)) m.push(`pH is ${y.ph}`); if (v('sc') === 0) m.push('specific conductance is 0'); else if (v('sc') != null && v('cond') > 0 && (v('sc') / v('cond') > 3 || v('sc') / v('cond') < 0.5)) m.push('specific conductance and conductivity are far apart'); if (v('dop') > 200) m.push(`percent DO is ${y.dop}`); if (v('doc') > 20) m.push(`DO concentration is ${y.doc} mg/L`);
-    if (m.length) out.push([x.id, `${L}: ${m.join('; ')}`]); const g = []; if (watGw(x)) { if (!x.wellCond) g.push('well condition'); if (!watT(x.wl)) g.push('starting water depth'); if (!watT(x.purged)) g.push('volume purged'); if (g.length) out.push([x.id, `${L}: ${g.join(', ')} left blank`]); } });
+    if (smpGpsWarn(x)) m.push(smpGpsWarn(x)); if (m.length) out.push([x.id, `${L}: ${m.join('; ')}`]); const g = []; if (watGw(x)) { if (!x.wellCond) g.push('well condition'); if (!watT(x.wl)) g.push('starting water depth'); if (!watT(x.devAct) && !watT(x.purged)) g.push('volume removed'); if (g.length) out.push([x.id, `${L}: ${g.join(', ')} left blank`]); } });
   return out;
 }
 
@@ -4077,6 +4079,26 @@ function watInfo(n, ed) {
    <p class="small muted">These print on the report for every sample. The date and time are on each sample’s own tab.</p></div>
   <div class="row" style="justify-content:flex-end">${first ? `<button type="button" class="btn pri" data-wat="${esc(first.id)}">Next: ${esc(watLabel(first, 0))} →</button>` : ''}</div>`;
 }
+// Well Development: rows with the answer on the right, on both forms. The last two are only on Water Sampling, which had them before.
+const SMP_DEV = [['devVol', 'Volume for Development/Purge', 'L'], ['devAct', 'Actual Volume Removed', 'L'], ['devRec', 'Well Recovered to Static', 'yn']];
+const WAT_DEV = [...SMP_DEV, ['purged', 'Approximate Volume of Water Purged', 'L'], ['vols', 'Well Volumes Removed', '']];
+const smpDev = (x, b, rows) => `<section class="card"><h2>Well Development</h2>${rows.map(([k, l, u]) => u === 'yn' ? `<div class="dev" role="radiogroup" aria-label="${l}"><span>${l}</span><span class="row" style="gap:4px 20px">${['Yes', 'No'].map(o => `<label class="chk"><input type="radio" name="dv-${k}" data-f="${b}${k}" value="${o}" ${x[k] === o ? 'checked' : ''}> ${o}</label>`).join('')}</span></div>` : `<label class="dev"><span>${l}${u ? ` (${u})` : ''}</span><input type="text" inputmode="decimal" data-f="${b}${k}" value="${esc(x[k] || '')}"></label>`).join('')}</section>`;
+const smpDeg = v => /^[-+\u2212]?\d+(\.\d+)?$/.test(watT(v)) ? +watT(v).replace('\u2212', '-') : null; // wetN doesn't take negatives
+const smpGps = x => { const g = x.gps || {}, a = smpDeg(g.lat), o = smpDeg(g.lon); return a == null || o == null ? '' : `${a.toFixed(5)}, ${o.toFixed(5)}${g.acc != null ? ` (±${Math.max(1, Math.round(g.acc))} m)` : ''}`; };
+const smpGpsWarn = x => { const g = x.gps || {}, A = watT(g.lat), O = watT(g.lon), a = smpDeg(g.lat), o = smpDeg(g.lon); if (!A && !O) return ''; if (a == null || o == null || Math.abs(a) > 90 || Math.abs(o) > 180) return 'GPS latitude or longitude is missing or not a valid number'; return o > 0 ? 'GPS longitude should start with a minus sign in Canada' : ''; };
+const smpPinNote = x => { const g = x.gps || {}; return g.acc != null ? `Pinned ${fmtDT(g.at)}, accurate to about ${Math.max(1, Math.round(g.acc))} m.${g.acc > 20 ? ' Wait outside for a moment and pin again for a closer fix.' : ''}` : ''; };
+function smpPin(x, b, ed) { const g = x.gps || {}, has = watT(g.lat) || watT(g.lon); if (!ed && !has) return '';
+  return `<div class="pin">${ed ? `<button type="button" class="btn" data-act="smppin">📍 ${has ? 'Pin My Current Location again' : 'Pin My Current Location'}</button>` : ''}<div class="grid2" style="margin-top:8px"><label class="f">GPS latitude<input type="text" data-f="${b}gps.lat" data-smpgps value="${esc(g.lat == null ? '' : g.lat)}" placeholder="e.g. 45.27331"></label><label class="f">GPS longitude<input type="text" data-f="${b}gps.lon" data-smpgps value="${esc(g.lon == null ? '' : g.lon)}" placeholder="e.g. -66.06331"></label></div><p class="small muted" id="smpgi" aria-live="polite" style="margin:4px 0 0">${esc(smpPinNote(x))}</p></div>`; }
+async function smpPinNow(btn) { // the fix goes to the sample that was open when it was asked for
+  const nid = P.id, x0 = smpCur(); if (!x0) return; if (!navigator.geolocation) { toast('This browser can’t give a location. Type the coordinates instead.', 5000); return; }
+  if ((watT((x0.gps || {}).lat) || watT((x0.gps || {}).lon)) && !await ask('Replace the pinned location?', `Replace ${smpGps(x0) || 'what’s there'} with where you are now?`, 'Replace')) return;
+  btn = $('[data-act=smppin]') || btn; btn.disabled = true; const info = $('#smpgi'); if (info) info.textContent = 'Getting your location…';
+  const done = () => { btn.disabled = false; };
+  navigator.geolocation.getCurrentPosition(pos => { done(); const x = P && P.id === nid && canEdit(P) && (P.data.samples || []).find(s => s.id === x0.id); if (!x) { toast('The location wasn’t saved because the sheet was closed. Open it and pin again.', 5000); return; }
+    const c = pos.coords; x.gps = {lat: c.latitude.toFixed(6), lon: c.longitude.toFixed(6), acc: c.accuracy, at: new Date().toISOString()}; touch(); if (S.view === 'plan') { const y = scrollY; render(); scrollTo(0, y); } toast(`Location pinned for ${watT(x.sid) || 'this sample'} (±${Math.max(1, Math.round(c.accuracy))} m).`); },
+  er => { done(); if (info) info.textContent = smpPinNote(x0); toast(er.code === 1 ? 'Location is blocked. Allow location for this site in the browser settings, then try again.' : 'Couldn’t get a location. Try again outside, or type the coordinates.', 6000); }, {enableHighAccuracy: true, timeout: 20000, maximumAge: 0});
+}
+document.addEventListener('input', e => { const t = e.target; if (!t.matches('[data-smpgps]') || !P) return; const x = smpCur(); if (x && x.gps && x.gps.acc != null) { delete x.gps.acc; delete x.gps.at; const i = $('#smpgi'); if (i) i.textContent = ''; } }); // typed over: no longer the phone's reading
 function watPhotos(d, x, slot, ed, req = !/def$/.test(slot)) {
   const [l, max] = WAT_SLOT[slot], L = watPh(d, x.id, slot), one = max === 1, v = s => esc(s == null ? '' : s);
   return `<div class="wq"><p><b>${esc(l)}</b>${req ? ' <span class="req">*</span>' : ''}</p>${L.length ? `<div class="wph" style="margin:8px 0">${L.map(p => `<div class="wpb"><div class="pic"><img data-thumb="${v(p.id)}" alt="${v(l)}"></div><div class="meta" data-wphm="${v(p.id)}">${wetPhHtml(p)}</div>${ed && !phlDir(p) ? `<select class="face" data-smpface="${v(p.id)}" aria-label="Direction the photo faces"><option value="">Facing…</option>${SMP_FACE.map(f => `<option ${p.face === f ? 'selected' : ''}>${f}</option>`).join('')}</select>` : ''}${ed ? `<button type="button" class="btn sm warn" data-act="watphdel" data-id="${v(p.id)}" aria-label="Remove photo">✕ Remove</button>` : ''}</div>`).join('')}</div>` : ed ? '' : '<p class="muted small">No photo.</p>'}
@@ -4089,11 +4111,10 @@ function watPage(n, ed, i) {
   return `<section class="card"><h2>Sample Location Details</h2><div class="grid2"><label class="f">Sample ID${req}<input type="text" data-f="${b}sid" data-watname value="${v(x.sid)}" autocapitalize="characters" spellcheck="false" placeholder="e.g. NTI-MW02C"></label>
      <div class="grid2" style="gap:10px"><label class="f">Date${req}<input type="date" data-f="${b}date" value="${v(x.date)}"></label><label class="f">Time${req}<input type="time" data-f="${b}time" value="${v(x.time)}"></label></div></div>
    ${ed && (!x.date || !x.time) ? '<button type="button" class="btn sm" data-act="watnow" style="margin-bottom:8px">Use the date and time now</button>' : ''}
-   ${watPhotos(d, x, 'loc', ed)}${watPhotos(d, x, 'area', ed)}<div class="wq"><p><b>Sample type</b>${req}</p>${radio('type', ['Surface Water', 'Groundwater'], 'data-watre')}</div></section>
+   ${smpPin(x, b, ed)}${watPhotos(d, x, 'loc', ed)}${watPhotos(d, x, 'area', ed)}<div class="wq"><p><b>Sample type</b>${req}</p>${radio('type', ['Surface Water', 'Groundwater'], 'data-watre')}</div></section>
   ${watGw(x) ? `<section class="card"><h2>Monitoring Well</h2><div class="wq" style="border:0"><p><b>Well condition</b></p>${radio('wellCond', ['In Good Condition', 'Has Defects'], 'data-watre')}</div>
    ${watDef(x) ? `<label class="f">Describe the defects${req}<textarea data-f="${b}defects" rows="2">${v(x.defects)}</textarea></label>${watPhotos(d, x, 'def', ed)}` : ''}
-   <div class="grid2" style="margin-top:10px">${len('pvc', 'pvcU', 'Distance from top of PVC to top of well casing', ['cm', 'm', 'in', 'ft'])}${len('gs', 'gsU', 'Distance from ground surface to top of casing', ['cm', 'm', 'in', 'ft'])}${len('wl', 'wlU', 'Starting water depth', ['m', 'cm', 'ft'])}
-   <label class="f">Approximate volume of water purged (L)<input type="text" inputmode="decimal" data-f="${b}purged" value="${v(x.purged)}"></label><label class="f">Well volumes removed<input type="text" inputmode="decimal" data-f="${b}vols" value="${v(x.vols)}"></label></div></section>` : ''}
+   <div class="grid2" style="margin-top:10px">${len('pvc', 'pvcU', 'Distance from top of PVC to top of well casing', ['cm', 'm', 'in', 'ft'])}${len('gs', 'gsU', 'Distance from ground surface to top of casing', ['cm', 'm', 'in', 'ft'])}${len('wl', 'wlU', 'Starting water depth', ['m', 'cm', 'ft'])}</div></section>${smpDev(x, b, WAT_DEV)}` : ''}
   <section class="card"><h2>Water Quality</h2><label class="f">Comments on water appearance/quality (transparency, colour, odours, etc.)${req}<textarea data-f="${b}look" rows="2">${v(x.look)}</textarea></label>
    <h3>YSI Measurements</h3><p class="small muted">Tap N/A if the meter didn’t measure it, so a blank isn’t recorded as 0.</p><div class="wys">${WAT_YSI.map(([k, l, u]) => `<div><label class="f">${l}${k === 'ph' ? '' : ` (${u})`}${req}<input type="text" inputmode="decimal" data-f="${b}ysi.${k}" data-waty="${k}" value="${v((x.ysi || {})[k])}"></label>${ed ? `<button type="button" class="btn sm" data-act="watna" data-k="${k}" aria-label="${l} not measured">N/A</button>` : ''}</div>`).join('')}</div>
    <label class="f" style="margin-top:10px">Additional details<textarea data-f="${b}more" rows="3">${v(x.more)}</textarea></label></section>
@@ -4141,6 +4162,7 @@ async function watClick(act, a) {
     case 'watdel': { const x = watCur(); if (!x || !await ask('Remove sample?', `Remove ${watT(x.sid) || 'this sample'} and everything recorded for it, including its photos?`, 'Remove', 1)) return true; P.data.samples = P.data.samples.filter(z => z.id !== x.id); touch(); for (let k; (k = (P.data.photos || []).findIndex(p => p.pt === x.id)) >= 0;) await removeObsPhoto(k); LS.set('watab:' + P.id, (P.data.samples[0] || {}).id || 'info'); render(); scrollTo(0, 0); return true; }
     case 'watphdel': { if (!await ask('Remove photo?', 'Remove this photo?', 'Remove', 1)) return true; const k = (P.data.photos || []).findIndex(p => p.id === a.dataset.id); if (k >= 0) await removeObsPhoto(k); again(); return true; }
     case 'watnow': { const x = watCur(); if (x) { x.date = x.date || today(); x.time = x.time || watNow(); again(); } return true; }
+    case 'smppin': smpPinNow(a); return true; // Water and C&D
     case 'watna': { const x = watCur(), k = a.dataset.k; if (x) { x.ysi = x.ysi || {}; x.ysi[k] = x.ysi[k] === 'N/A' ? '' : 'N/A'; const i = $(`[data-waty="${k}"]`); if (i) i.value = x.ysi[k]; touch(); } return true; }
     case 'watpdf': toast('Building the PDF…', 2000); try { saveFile(await watPdf(P), watName(P)); } catch (e) { console.error(e); toast(e.message || String(e), 6000); } return true;
     case 'watsubmit': submitWat(); return true;
@@ -4186,12 +4208,13 @@ async function watPdf(n) {
   for (const [i, x] of d.samples.entries()) {
     page(); const gw = watGw(x), y1 = x.ysi || {}, u = (v, un) => watT(v) ? (/^[<>~]?\s*[-\d.,]+$/.test(watT(v)) && un ? `${watT(v)} ${un}` : watT(v)) : '';
     bar = 'General Information'; row(['Project # (include PROVINCE):', d.projectNo], ['Project Description:', d.desc]); row(['Date:', x.date ? obsDate(x.date) : ''], ['Time:', watTime(x.time)]);
-    y += 6; bar = 'Sample Location Details'; row(['Sampler(s):', d.samplers], ['Sample ID:', watLabel(x, i)]);
+    y += 6; bar = 'Sample Location Details'; row(['Sampler(s):', d.samplers], ['Sample ID:', watLabel(x, i)]); if (smpGps(x)) row(['GPS Coordinates of Sample Location:', smpGps(x)]);
     const loc = watPh(d, x.id, 'loc'), ar = watPh(d, x.id, 'area'); row(['Photo of Sample Location (w/ Whiteboard if MW):', '', loc.length ? await pics(loc, CW, 215, 1) : null], ['Photos of Surrounding Areas:', '', ar.length ? await pics(ar.slice(0, 6), CW, 100, 2) : null]);
     for (let k = 6; k < ar.length; k += 4) row(['Photos of Surrounding Areas (continued):', '', await pics(ar.slice(k, k + 4), W - 2 * M, 110, 4)]);
     if (gw) { row(['Sample Type:', x.type], ['Well Condition:', x.wellCond]);
       if (watDef(x)) { const df = watPh(d, x.id, 'def'); row(['Describe Defects:', x.defects], ['Photo(s) of Defects:', '', df.length ? await pics(df.slice(0, 6), CW, 100, 2) : null]); for (let k = 6; k < df.length; k += 4) row(['Photo(s) of Defects (continued):', '', await pics(df.slice(k, k + 4), W - 2 * M, 110, 4)]); }
-      row(['Distance from top of PVC to top of well casing:', u(x.pvc, x.pvcU)], ['Distance from ground surface to top of casing:', u(x.gs, x.gsU)]); row(['Starting Water Depth:', u(x.wl, x.wlU)], ['Approximate Volume of Water Purged:', u(x.purged, 'L')]); row(['Well Volumes Removed:', x.vols], ['Comments on Water Appearance/Quality (Transparency, Colour, Odours, etc.):', x.look]); }
+      row(['Distance from top of PVC to top of well casing:', u(x.pvc, x.pvcU)], ['Distance from ground surface to top of casing:', u(x.gs, x.gsU)]); row(['Starting Water Depth:', u(x.wl, x.wlU)], ['Comments on Water Appearance/Quality (Transparency, Colour, Odours, etc.):', x.look]);
+      y += 6; if (y + 34 + WAT_DEV.length * 17 > BOT) page(); bar = 'Well Development'; drawBar(); WAT_DEV.forEach(([k, l, un]) => { doc.setFontSize(9.5); doc.setFont('helvetica', 'bold'); doc.setTextColor(0); doc.text(l + ':', X[0], y + 9); const L = lines(u(x[k], un === 'yn' ? '' : un) || '–', CW, 9.5); doc.setTextColor(40); doc.text(L.slice(0, 2), X[1], y + 9, {lineHeightFactor: 1.21}); y += Math.min(2, L.length) * 11.5 + 5.5; }); y += 4; }
     else row(['Sample Type:', x.type], ['Comments on Water Appearance/Quality (Transparency, Colour, Odours, etc.):', x.look]);
     y += 6; const yr = WAT_YSI.map(([k, l, un]) => [l + ':', u(y1[k], k === 'ph' ? '' : un)]); if (y + 34 + 4 * 33 > BOT) page(); bar = 'YSI Measurements'; for (let k = 0; k < yr.length; k += 2) row(yr[k], yr[k + 1]);
     y += 6; if (y + 34 + 95 > BOT) page(); bar = 'Final Comments'; let im = null;
@@ -4224,7 +4247,7 @@ const CD_SITE = ['region', 'province', 'company', 'projectNo'], CD_LOC = ['drill
 const CD_ST = [['ph', 'pH', ''], ['doc', 'DO', 'mg/L'], ['spc', 'SPC', 'mS/cm'], ['temp', 'Temperature', '°C'], ['dtw', 'Groundwater Depth @ Stabilization', 'mbPVC', 1]];
 const cdType = t => /^\s*(sw\b|surf)/i.test(t || '') ? 'Surface Water' : /^\s*(gw\b|mw\b|ground|monit)/i.test(t || '') ? 'Groundwater' : '';
 const cdKey = s => watT(s).toLowerCase().replace(/[’']/g, '').replace(/\s+/g, ' ');
-const cdSample = (f = {}) => ({id: uid(), sid: '', drill: '', type: '', east: '', north: '', lock: '', good: '', defects: '', pvc: '', pvcU: 'cm', gs: '', gsU: 'cm', pvcPos: '', water: '', depth: '', runs: [], gwenc: '', st: {}, can: '', why: '', look: '', dup: '', more: '', ...f});
+const cdSample = (f = {}) => ({id: uid(), sid: '', drill: '', type: '', east: '', north: '', lock: '', good: '', defects: '', pvc: '', pvcU: 'cm', gs: '', gsU: 'cm', pvcPos: '', water: '', depth: '', devVol: '', devAct: '', devRec: '', gps: {}, runs: [], gwenc: '', st: {}, can: '', why: '', look: '', dup: '', more: '', ...f});
 const cdList = () => ((S.cfg.cdsites || {}).sites || []);
 function cdRows() { // one row per sample location at the current sites
   const L = cdList(), flat = s => (s.locs && s.locs.length ? s.locs : [{}]).map(l => ({site: s.site, region: s.region, province: s.province, company: s.company, projectNo: s.projectNo, ...l})); if (L.length) return L.filter(s => !s.ended).flatMap(flat);
@@ -4275,7 +4298,7 @@ function cdProblems(n) {
 function cdWarnings(n) {
   const out = []; (n.data.samples || []).forEach((x, i) => { const s = x.st || {}, v = k => wetN(s[k]), m = [];
     if (cdWet(x)) { if (v('ph') != null && (v('ph') > 14 || v('ph') < 1)) m.push(`pH is ${s.ph}`); if (v('doc') > 20) m.push(`DO is ${s.doc} mg/L`); if (v('spc') > 60) m.push(`SPC is ${s.spc} mS/cm (is that µS/cm?)`); if (v('spc') === 0) m.push('SPC is 0'); if (cdGw(x) && v('dtw') != null && wetN(x.depth) != null && v('dtw') > wetN(x.depth)) m.push('water depth is deeper than the well'); }
-    if (cdGw(x) && x.good === 'Yes' && x.lock === 'No') m.push('lock is missing or broken but the well is marked in good condition'); if (cdGw(x) && x.good === 'No' && !watT(x.defects)) m.push('no details about the well condition'); if (x.can && !x.dup) m.push('field duplicate not answered');
+    if (cdGw(x) && x.good === 'Yes' && x.lock === 'No') m.push('lock is missing or broken but the well is marked in good condition'); if (cdGw(x) && x.good === 'No' && !watT(x.defects)) m.push('no details about the well condition'); if (x.can && !x.dup) m.push('field duplicate not answered'); if (smpGpsWarn(x)) m.push(smpGpsWarn(x));
     if (m.length) out.push([x.id, `${watLabel(x, i)}: ${m.join('; ')}`]); });
   return out;
 }
@@ -4317,14 +4340,14 @@ function cdPage(n, ed, i) {
   const ta = (k, l, req) => `<label class="f" style="margin-top:8px">${l}${req ? R : ''}<textarea data-f="${b}${k}" rows="2">${v(x[k])}</textarea></label>`;
   const runs = x.runs || [], RC = [['t', 'Time', 'time'], ['dtw', 'Depth (mbPVC)'], ['ph', 'pH'], ['doc', 'DO (mg/L)'], ['spc', 'SPC (mS/cm)'], ['temp', 'Temp (°C)']];
   return `<section class="card"><h2>Sample Location</h2><div class="grid2"><label class="f">Monitoring well / surface water sample ID${R}<input type="text" data-f="${b}sid" data-cdname value="${v(x.sid)}" spellcheck="false">${locs.length ? `<select data-cdloc style="margin-top:6px;min-height:36px"><option value="">Choose a saved location…</option>${locs.map(r => `<option value="${v(cdKey(r.sid))}">${v(r.sid)}${r.type ? ` (${v(r.type)})` : ''}</option>`).join('')}</select>` : ''}</label>${inp('drill', 'Drilling date', {a: 'placeholder="N/A for surface water"'})}</div>
-   ${pick('type', 'Sample type', ['Surface Water', 'Groundwater'], 1)}<div class="grid2" style="margin-top:8px">${inp('east', 'Easting coordinate', {n: 1})}${inp('north', 'Northing coordinate', {n: 1})}</div></section>
+   ${pick('type', 'Sample type', ['Surface Water', 'Groundwater'], 1)}<div class="grid2" style="margin-top:8px">${inp('east', 'Easting coordinate', {n: 1})}${inp('north', 'Northing coordinate', {n: 1})}</div>${smpPin(x, b, ed)}</section>
   <section class="card"><h2>Pre-Sampling Observations</h2>${watPhotos(d, x, 'cloc', ed)}
    ${gw ? `${pick('lock', 'Is a lock for the well casing present? <span class="muted small">No if the lock is broken. N/A if the casing can’t be locked.</span>', ['Yes', 'No', 'N/A'], 1)}${pick('good', 'Is the monitoring well in good condition? <span class="muted small">No if the lock is broken.</span>', ['Yes', 'No'], 1)}${x.good === 'No' ? watPhotos(d, x, 'cdef', ed) + ta('defects', 'Details about well condition') : ''}` : ''}
    ${watPhotos(d, x, 'carea', ed)}
    ${gw ? `<div class="grid2" style="margin-top:10px">${len('pvc', 'Distance from top of PVC to top of well casing')}${len('gs', 'Distance from top of well casing to ground surface')}</div>${pick('pvcPos', 'Is PVC above or below well casing?', ['Above', 'Below', 'N/A (PVC is flush)'], 1)}` : ''}
    ${pick('water', gw ? 'Is water present in the well?' : 'Is water present in well/at SW location?', ['Yes', 'No'], 1)}
    ${gw ? `<div class="grid2">${inp('depth', `Total well depth (mbPVC)${R} <span class="muted small">measure the length to the bottom of the well</span>`, {n: 1})}</div>` : ''}</section>
-  ${cdWet(x) ? `${gw ? `<section class="card"><h2>Well Stabilization Data</h2><p class="small muted">Optional: one line for each set of field readings while purging.</p>
+  ${cdWet(x) ? `${gw ? `${smpDev(x, b, SMP_DEV)}<section class="card"><h2>Well Stabilization Data</h2><p class="small muted">Optional: one line for each set of field readings while purging.</p>
      ${runs.map((r, j) => `<div class="cdr">${RC.map(([k, l, t]) => `<label>${l}<input type="${t || 'text'}" ${t ? '' : 'inputmode="decimal"'} data-f="${b}runs.${j}.${k}" value="${v(r[k])}"></label>`).join('')}${ed ? `<button type="button" class="btn sm warn" data-act="cdrundel" data-id="${v(r.id)}" aria-label="Remove reading">✕</button>` : ''}</div>`).join('')}
      ${ed ? `<div class="row"><button type="button" class="btn sm" data-act="cdrunadd">+ Add reading</button>${runs.length ? '<button type="button" class="btn sm" data-act="cdlast">Copy the last reading to Stabilized Parameters</button>' : ''}</div>` : ''}</section>` : ''}
    <section class="card"><h2>Stabilized Parameters</h2>${gw ? pick('gwenc', 'Groundwater encountered?', ['Yes', 'No'], 1) : ''}<p class="small muted">Tap N/A if it wasn’t measured.</p><div class="wys">${cdNeed(x).map(([k, l, u]) => `<div><label class="f">${k === 'dtw' ? 'Groundwater depth @ stabilization' : 'Stabilized ' + l}${u ? ` (${u})` : ''}${R}<input type="text" inputmode="decimal" data-f="${b}st.${k}" data-cdst="${k}" value="${v((x.st || {})[k])}"></label>${ed ? `<button type="button" class="btn sm" data-act="cdna" data-k="${k}" aria-label="${l} not measured">N/A</button>` : ''}</div>`).join('')}</div></section>` : ''}
@@ -4438,7 +4461,7 @@ async function cdPdf(n) {
   for (const [i, x] of d.samples.entries()) {
     page(); const gw = cdGw(x), ph = s => watPh(d, x.id, s), st = x.st || {};
     head = 'Project Details'; row('Site Name:', d.site); row('Region:', d.region); row('Province:', d.province); row('Company Name:', d.company); row('Project #:', d.projectNo); row('Date:', d.date ? obsDate(d.date) : ''); row('Name(s) of Sampler(s):', d.samplers);
-    head = 'Sample Location'; row('Monitoring Well / Surface Water Sample ID:', watLabel(x, i)); row('Drilling Date:', watT(x.drill) || (gw ? '' : 'N/A')); row('Sample Type:', x.type); row('Easting Coordinate:', x.east); row('Northing Coordinate:', x.north);
+    head = 'Sample Location'; row('Monitoring Well / Surface Water Sample ID:', watLabel(x, i)); row('Drilling Date:', watT(x.drill) || (gw ? '' : 'N/A')); row('Sample Type:', x.type); row('Easting Coordinate:', x.east); row('Northing Coordinate:', x.north); if (smpGps(x)) row('GPS Coordinates:', smpGps(x));
     head = 'Pre-Sampling Observations'; await pics('Photo of Sample Location (w/ Lock and Whiteboard for MWs):', ph('cloc'), 1);
     if (gw) { row('Is a lock for the well casing present?', x.lock); row('Is the monitoring well in good condition?', x.good); if (x.good === 'No') { await pics('Photo(s) of Defects or Abnormalities:', ph('cdef'), 2); row('Details About Well Condition:', x.defects); } }
     await pics('Photo(s) of Surrounding Areas:', ph('carea'), 2);
@@ -4446,6 +4469,7 @@ async function cdPdf(n) {
     row('Is water present in well/at SW location?', x.water); if (gw) row('Total Well Depth:', u(x.depth, 'mbPVC'));
     const runs = (x.runs || []).filter(r => ['dtw', 'ph', 'doc', 'spc', 'temp'].some(k => watT(r[k])));
     if (cdWet(x)) {
+      if (gw) { head = 'Well Development'; SMP_DEV.forEach(([k, l, un]) => row(l + ':', u(x[k], un === 'yn' ? '' : un))); }
       if (gw && runs.length) { const C = [['t', 'Time'], ['dtw', 'Depth (mbPVC)'], ['ph', 'pH'], ['doc', 'DO (mg/L)'], ['spc', 'SPC (mS/cm)'], ['temp', 'Temp (°C)']], cw = (W - 2 * M) / 6, line = (vals, b) => { if (y + 17 + (head ? 23 : 0) > BOT) { page(); if (!b) line(C.map(c => c[1]), 1); } if (head) drawHead(); vals.forEach((t, k) => { doc.setDrawColor(200); doc.setLineWidth(0.6); if (b) { doc.setFillColor(243, 243, 243); doc.rect(M + k * cw, y, cw, 17, 'FD'); } else doc.rect(M + k * cw, y, cw, 17, 'S'); doc.setFont('helvetica', b ? 'bold' : 'normal'); doc.setFontSize(8.5); doc.setTextColor(b ? 30 : 50); doc.text(tx(t), M + k * cw + 6, y + 12); }); y += 17; };
         head = 'Well Stabilization Data'; if (y + 23 + 34 > BOT) page(); line(C.map(c => c[1]), 1); runs.forEach(r => line(C.map(([k]) => k === 't' ? watTime(r.t) : watT(r[k])))); }
       head = 'Stabilized Parameters'; row('Groundwater Encountered?', gw ? x.gwenc : 'N/A'); cdNeed(x).forEach(([k, l, un]) => row(k === 'dtw' ? l + ':' : `Stabilized ${l}:`, u(st[k], un)));
