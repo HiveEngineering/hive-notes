@@ -54,8 +54,8 @@ p.lead{color:var(--muted);margin:0 0 16px}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px 18px}
 .grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px 18px}
 label.f{display:block;font-size:14px;font-weight:600;color:var(--muted)}
-label.f>span.req{color:var(--ext)}
-input[type=text],input[type=email],input[type=password],input[type=date],input[type=url],input[type=search],select,textarea{width:100%;min-height:44px;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--field);font-size:16px;margin-top:4px}
+label.f>span.req,.wq .req{color:var(--ext)}
+input[type=text],input[type=email],input[type=password],input[type=date],input[type=time],input[type=url],input[type=search],select,textarea{width:100%;min-height:44px;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--field);font-size:16px;margin-top:4px}
 textarea{resize:vertical;min-height:70px;line-height:1.4}
 input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--blue);outline-offset:1px}
 input:disabled,textarea:disabled,select:disabled{opacity:.85;background:transparent}
@@ -94,6 +94,9 @@ input:disabled,textarea:disabled,select:disabled{opacity:.85;background:transpar
 .ot button{border:0;background:none;color:inherit;font-weight:600;font-size:14px;cursor:pointer;height:36px;display:flex;align-items:center;gap:6px;padding:0 4px 0 9px;white-space:nowrap}.ot button.x{padding:0 9px 0 5px;font-size:13px;opacity:.7}.ot button.x:hover{opacity:1}
 .ot svg{width:18px;height:18px}.ot svg.wide{width:26px}.ot.on{background:var(--navy);color:#fff}
 @media(max-width:900px){.top{flex-wrap:wrap;row-gap:4px}.opent{order:9;flex:1 0 100%}}
+/* water sampling */
+@media(max-width:480px){.top{gap:4px 6px}.top .brand{padding:4px 0}.top .badge{font-size:12px;padding:4px 8px;white-space:nowrap}.top .ver{font-size:11px}}
+#pform section.card h3{margin:14px 0 6px}.wun{display:grid;grid-template-columns:1fr 84px;gap:8px}.wys{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:4px 18px}.wys>div{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end}.wys .f{margin:6px 0}.wys .btn{margin-bottom:6px;min-height:42px}
 /* wetlands */
 .wph{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}@media(max-width:900px){.wph{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:480px){.wph{gap:10px}}
 .wpb{border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px}.wpb h3{margin:0!important}.wpb .pic{aspect-ratio:4/3;border-radius:8px;background:var(--light);display:grid;place-items:center;overflow:hidden;color:var(--muted);font-size:14px}.wpb .pic.none{border:2px dashed var(--line);background:none}.wpb .pic{position:relative}.wpb img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}.wpb .row{gap:6px}.wpb .btn{flex:1 1 auto;justify-content:center;text-align:center}.wpb .meta{font-size:12.5px;color:var(--muted);line-height:1.35}
@@ -296,7 +299,7 @@ details>summary{cursor:pointer;font-weight:600;min-height:36px;display:flex;alig
 <script>
 {
 'use strict';
-const VERSION = '0.11.0';
+const VERSION = '0.12.0';
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -524,12 +527,12 @@ const Live = {
     for (const n of Object.values(S.notes)) {
       if (n._deleted) { const {error} = await this.sb.from('hn_notes').delete().eq('id', n.id); if (!error || error.code === 'PGRST116') delete S.notes[n.id]; continue; }
       if (!n._dirty || n._queued) continue;
-      if ((isObs(n) || isHaz(n) || isGn(n) || isWet(n)) && n.owner === S.me.id) await this.uploadPhotos(n);
+      if ((isObs(n) || isHaz(n) || isGn(n) || isWet(n) || isWat(n)) && n.owner === S.me.id) await this.uploadPhotos(n);
       const stamp = n.updated_at; await this.write(n); if (n.updated_at === stamp) n._dirty = false; // edits made during the upload stay dirty
     }
     for (const item of S.outbox.slice()) {
       const n = S.notes[item.id]; if (!n) { S.outbox = S.outbox.filter(o => o !== item); continue; }
-      if (isObs(n) || isHaz(n) || isGn(n) || isWet(n)) await this.uploadPhotos(n);
+      if (isObs(n) || isHaz(n) || isGn(n) || isWet(n) || isWat(n)) await this.uploadPhotos(n);
       const ext = item.ext || 'pdf', path = n.owner + '/' + n.id + '.' + ext;
       const up = await this.sb.storage.from('hn-pdfs').upload(path, item.pdf, {upsert: true, contentType: WET_MIME[ext] || 'application/pdf'}); if (up.error) throw up.error;
       n.pdf_path = path;
@@ -722,7 +725,7 @@ const ICONS = {
 };
 // [key, title, short name on the tab, start page ('' = coming later)]
 const SECS = [['safety', 'Safety', 'Safety', 'list'], ['esa', 'Phase I ESA', 'ESA', ''], ['hazmat', 'HazMat', 'HazMat', 'hazlist'], ['observation', 'Observation', 'Observation', 'obslist'], ['notes', 'General Notes', 'Notes', 'gnlist'],
-  ['wetlands', 'Wetlands', 'Wetlands', 'wetlist'], ['water', 'Water Sampling', 'Water', ''], ['cd', 'C&D Monitoring', 'C&D', '']];
+  ['wetlands', 'Wetlands', 'Wetlands', 'wetlist'], ['water', 'Water Sampling', 'Water', 'watlist'], ['cd', 'C&D Monitoring', 'C&D', '']];
 function viewHome(app) {
   app.innerHTML = `<h1>Hi ${esc((S.me.full_name || '').split(' ')[0])}</h1><p class="lead">Choose a section.</p>
   <div class="secs">${SECS.map(([k, t, , v]) => `<button class="sec ${v ? '' : 'soon'}" data-sec="${k}" ${v ? `data-go="${v}"` : `data-act="soon" data-t="${esc(t)}" aria-label="${esc(t)}, coming later"`}>${ICONS[k]}<b>${esc(t)}</b></button>`).join('')}</div>
@@ -766,7 +769,7 @@ function newPlan(from) {
 /* ---------- plan editor ---------- */
 let P = null; // current note
 let saveT = null;
-function touch() { if (!P) return; P.updated_at = new Date().toISOString(); P.title = isObs(P) || isGn(P) ? P.data.location : isHaz(P) ? P.data.buildingName : isWet(P) ? P.data.site : P.data.title; P.project_no = P.data.projectNo; P._dirty = true; clearTimeout(saveT); saveT = setTimeout(async () => { await saveNotes(); topbar(); queueSync(2500); }, 500); }
+function touch() { if (!P) return; P.updated_at = new Date().toISOString(); P.title = isObs(P) || isGn(P) ? P.data.location : isHaz(P) ? P.data.buildingName : isWet(P) ? P.data.site : isWat(P) ? P.data.desc : P.data.title; P.project_no = P.data.projectNo; P._dirty = true; clearTimeout(saveT); saveT = setTimeout(async () => { await saveNotes(); topbar(); queueSync(2500); }, 500); }
 const canEdit = n => n.owner === S.me.id && n.status === 'draft';
 function viewPlan(app) {
   P = S.notes[S.param];
@@ -775,6 +778,7 @@ function viewPlan(app) {
   if (isHaz(P)) return viewHaz(app);
   if (isGn(P)) return viewGn(app);
   if (isWet(P)) return viewWet(app);
+  if (isWat(P)) return viewWat(app);
   const step = Number(LS.get('step:' + P.id) || 1);
   const ed = canEdit(P);
   const [c, t] = noteLabel(P);
@@ -965,9 +969,15 @@ function initPads(ed) {
     cv.addEventListener('pointermove', e => { if (!drawing) return; const p = pt(e); const w = e.pressure && e.pointerType === 'pen' ? 1.4 + e.pressure * 2.2 : 2.4; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(last[0], last[1]); ctx.lineTo(p[0], p[1]); ctx.stroke(); last = p; e.preventDefault(); });
     const end = () => { if (!drawing) return; drawing = false; if (!inked) return;
       const r = pad.getBoundingClientRect(), out = document.createElement('canvas'); out.width = 600; out.height = Math.round(600 * r.height / r.width); const o = out.getContext('2d'); o.fillStyle = '#fff'; o.fillRect(0, 0, out.width, out.height); o.drawImage(cv, 0, 0, out.width, out.height);
-      const t = sigTarget(path); t.sig = out.toDataURL('image/png'); t.at = new Date().toISOString(); if (!path.startsWith('crew.')) { const nm = $(`[data-sn="${path}"]`); t.name = nm ? nm.value : S.me.full_name; } touch(); };
+      const t = sigTarget(path); t.sig = out.toDataURL('image/png'); t.at = new Date().toISOString(); if (!path.startsWith('crew.')) { const nm = $(`[data-sn="${path}"]`); t.name = nm ? nm.value : S.me.full_name; } touch(); sendRefresh(); };
     cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end); cv.addEventListener('pointerleave', end);
   });
+}
+// after signing: bring the "Before you send" list and the Submit button up to date without redrawing the pad
+function sendRefresh() {
+  const b = $('#pform .sticky-actions .btn.pri'), f = P && (isObs(P) ? obsStepSend : isGn(P) ? gnStepSend : isWat(P) ? watSend : null); if (!b || !f || !/submit$/.test(b.dataset.act || '')) return;
+  const t = document.createElement('template'); t.innerHTML = f(P, true); const nb = t.content.querySelector('.sticky-actions .btn.pri'), nc = t.content.querySelector('.card'), oc = $('#pform .card');
+  if (nb) b.disabled = nb.disabled; if (nc && oc && /Before you send/.test(oc.textContent)) oc.innerHTML = nc.innerHTML;
 }
 function autoGrow(t) { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight + 2, 420) + 'px'; }
 
@@ -3619,7 +3629,7 @@ async function wetAddPhoto(file, dir, cam) {
   try {
     const m = await phlMeta(file), {blob, w, h} = await shrinkToBlob(file), id = uid(); await DB.set(phKey(id), blob);
     const old = (n.data.photos = n.data.photos || []).findIndex(p => p.pt === pt && p.dir === dir); if (old >= 0) await removeObsPhoto(old);
-    const p = {id, pt, dir, caption: '', date: today(), at: new Date().toISOString(), w, h, ...m}; n.data.photos.push(p); if (cam && !phlHas(p) && LS.get('phlloc') !== '0') phlLocate(n, p);
+    const p = {id, pt, dir, caption: '', date: cam ? today() : '', at: new Date().toISOString(), w, h, ...m}; n.data.photos.push(p); if (cam && !phlHas(p) && LS.get('phlloc') !== '0') phlLocate(n, p);
   } catch (e) { toast(e.message || String(e), 5000); }
   touch(); const y = scrollY; render(); scrollTo(0, y);
 }
@@ -3977,6 +3987,219 @@ async function submitWet() {
   else toast('You are offline. The form is saved and will send itself when you are back online.', 5000);
 }
 
+/* ================= WATER SAMPLING – field sheet (PDF, one report per sample) =================
+   d = {projectNo, desc, samplers, sign, samples[], photos[]}. One tab per sample. Groundwater adds the well fields.
+   photos: {id, pt (sample id), slot 'loc' | 'area' | 'def', date, dt, lat, lon…}; stored and synced like every other photo. */
+const isWat = n => n && n.section === 'water';
+const WAT_YSI = [['temp', 'Temperature', '°C'], ['dop', 'Percent DO', '%'], ['doc', 'DO Concentration', 'mg/L'], ['sc', 'Specific Conductance', 'µS/cm'], ['cond', 'Conductivity', 'µS/cm'], ['tds', 'TDS', 'mg/L'], ['ph', 'pH', 'units']];
+const WAT_SLOT = {loc: ['Photo of Sample Location (w/ Whiteboard if MW)', 1], area: ['Photos of Surrounding Areas', 12], def: ['Photo(s) of Defects', 12]};
+const watT = v => String(v == null ? '' : v).trim(), watGw = x => x.type === 'Groundwater', watDef = x => watGw(x) && x.wellCond === 'Has Defects';
+const watPh = (d, pt, slot) => (d.photos || []).filter(p => p.pt === pt && p.slot === slot);
+const watNow = () => { const t = new Date(); return `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`; };
+const watTime = t => { const m = /^(\d\d):(\d\d)/.exec(t || ''); return m ? `${(+m[1] + 11) % 12 + 1}:${m[2]} ${+m[1] < 12 ? 'AM' : 'PM'}` : ''; };
+const watLabel = (x, i) => watT(x.sid) || `Sample ${i + 1}`;
+const watDay = d => (d.samples || []).map(x => x.date).filter(Boolean).sort()[0] || '';
+const watSample = (f = {}) => ({id: uid(), sid: '', type: '', date: today(), time: watNow(), wellCond: '', defects: '', pvc: '', pvcU: 'cm', gs: '', gsU: 'cm', wl: '', wlU: 'm', purged: '', vols: '', look: '', ysi: {}, more: '', ...f});
+
+/* ---------- list, new, copy ---------- */
+function viewWatList(app) {
+  const tab = S.param || 'mine', all = Object.values(S.notes).filter(n => !n._deleted && isWat(n));
+  const sets = {mine: all.filter(n => n.owner === S.me.id), review: all.filter(n => n.pm === S.me.id && n.owner !== S.me.id), all}, list = (sets[tab] || sets.mine).sort((a, b) => (b.updated_at || '').localeCompare(a.updated_at || ''));
+  const q = (LS.get('watq') || '').toLowerCase(), shown = list.filter(n => !q || [n.title, n.project_no, n.data && n.data.samplers, ...((n.data && n.data.samples) || []).map(x => x.sid), (staffById(n.owner) || {}).full_name].join(' ').toLowerCase().includes(q));
+  app.innerHTML = `<button class="btn sm" data-go="home">← Sections</button><div class="row" style="justify-content:space-between"><h1>Water sampling</h1><button class="btn pri" data-act="newwat">+ New sampling event</button></div>
+  <div class="tabs"><button class="tab ${tab === 'mine' ? 'on' : ''}" data-go="watlist" data-p="mine">My sheets</button>
+  ${S.me.is_pm || isAdmin() ? `<button class="tab ${tab === 'review' ? 'on' : ''}" data-go="watlist" data-p="review">Sent to me (${sets.review.filter(n => n.status === 'submitted').length})</button>` : ''}
+  ${isAdmin() ? `<button class="tab ${tab === 'all' ? 'on' : ''}" data-go="watlist" data-p="all">All sheets</button>` : ''}</div>
+  <input type="search" id="watq" placeholder="Search project, sample ID, sampler" value="${esc(LS.get('watq') || '')}" style="max-width:420px">
+  <div class="list" style="margin-top:10px">${shown.length ? shown.map(n => { const [c, t] = noteLabel(n), o = staffById(n.owner), p = staffById(n.pm), d = n.data || {}, k = (d.samples || []).length, day = watDay(d);
+    return `<button class="item" data-go="plan" data-p="${esc(n.id)}"><div class="grow"><div class="t">${esc(n.title || 'New sampling event')}${n.project_no ? ' · ' + esc(n.project_no) : ''}</div><div class="muted small">${day ? esc(obsDate(day)) + ' · ' : ''}${k} sample${k === 1 ? '' : 's'}${tab !== 'mine' && o ? ' · by ' + esc(o.full_name) : ''}${p ? ' · PM ' + esc(p.full_name) : ''} · ${fmtDT(n.updated_at)}</div>${n.email_error && n._queued ? `<div class="err small">${esc(n.email_error)}</div>` : ''}</div><span class="chip ${c}">${t}</span></button>`; }).join('')
+    : `<div class="empty">${tab === 'mine' ? 'No sampling events yet. Start with “New sampling event”.' : 'Nothing here.'}</div>`}</div>`;
+  $('#watq').oninput = e => { LS.set('watq', e.target.value); const pos = e.target.selectionStart; viewWatList(app); const i = $('#watq'); i.focus(); i.setSelectionRange(pos, pos); };
+}
+function newWat(from) { // a copy keeps the project and the sample IDs, for the next round at the same wells
+  const id = uid(), now = new Date().toISOString(), me = S.me, f = from ? from.data : {};
+  const data = {projectNo: f.projectNo || '', desc: f.desc || '', samplers: me.full_name, sign: null, photos: [], samples: from && (f.samples || []).length ? f.samples.map(x => watSample({sid: x.sid, type: x.type, pvcU: x.pvcU, gsU: x.gsU, wlU: x.wlU, date: '', time: ''})) : [watSample()]};
+  S.notes[id] = {id, section: 'water', kind: 'water_sampling', owner: me.id, pm: from ? from.pm : null, status: 'draft', title: data.desc, project_no: data.projectNo, data, created_at: now, updated_at: now, _dirty: true, _local: true};
+  saveNotes(); LS.set('watab:' + id, 'info'); go('plan', id);
+}
+function watProblems(n) {
+  const d = n.data, out = [], L = [];
+  if (!watT(d.projectNo)) L.push('Project #'); if (!watT(d.desc)) L.push('project description'); if (!n.pm) L.push('project manager'); if (!watT(d.samplers)) L.push('sampler(s)'); if (L.length) out.push(['info', 'Project Info: ' + L.join(', ')]);
+  if (!(d.samples || []).length) out.push(['info', 'At least one sample']);
+  const seen = {};
+  (d.samples || []).forEach((x, i) => {
+    const m = [], y = x.ysi || {}; if (!watT(x.sid)) m.push('sample ID'); if (!x.date) m.push('date'); if (!x.time) m.push('time'); if (!x.type) m.push('sample type');
+    if (!watPh(d, x.id, 'loc').length) m.push('photo of the sample location'); if (!watPh(d, x.id, 'area').length) m.push('photo of the surrounding areas'); if (watDef(x) && !watT(x.defects)) m.push('description of the defects'); if (!watT(x.look)) m.push('comments on water appearance');
+    const ys = WAT_YSI.filter(([k]) => !watT(y[k])).map(z => z[1]); if (ys.length) m.push(ys.length === WAT_YSI.length ? 'YSI measurements' : ys.join(', '));
+    if (m.length) out.push([x.id, `${watLabel(x, i)}: ${m.join(', ')}`]); const k = watT(x.sid).toLowerCase(); if (k && seen[k]) out.push([x.id, `Two samples are called ${x.sid}`]); seen[k] = 1; });
+  if (!(d.sign && d.sign.sig)) out.push(['sign', 'Your signature or initials']);
+  return out;
+}
+function watWarnings(n) {
+  const out = []; (n.data.samples || []).forEach((x, i) => { const y = x.ysi || {}, L = watLabel(x, i), v = k => wetN(y[k]), m = [];
+    if (v('ph') != null && (v('ph') > 14 || v('ph') < 1)) m.push(`pH is ${y.ph}`); if (v('sc') === 0) m.push('specific conductance is 0'); else if (v('sc') != null && v('cond') > 0 && (v('sc') / v('cond') > 3 || v('sc') / v('cond') < 0.5)) m.push('specific conductance and conductivity are far apart'); if (v('dop') > 200) m.push(`percent DO is ${y.dop}`); if (v('doc') > 20) m.push(`DO concentration is ${y.doc} mg/L`);
+    if (m.length) out.push([x.id, `${L}: ${m.join('; ')}`]); const g = []; if (watGw(x)) { if (!x.wellCond) g.push('well condition'); if (!watT(x.wl)) g.push('starting water depth'); if (!watT(x.purged)) g.push('volume purged'); if (g.length) out.push([x.id, `${L}: ${g.join(', ')} left blank`]); } });
+  return out;
+}
+
+/* ---------- screens ---------- */
+const watTab = n => { const t = LS.get('watab:' + n.id) || 'info'; return t === 'info' || t === 'send' || (n.data.samples || []).some(x => x.id === t) ? t : 'info'; };
+const watCur = () => P && isWat(P) ? (P.data.samples || []).find(x => x.id === watTab(P)) : null;
+function viewWat(app) {
+  const n = P, d = n.data, ed = canEdit(n), [c, t] = noteLabel(n), tab = watTab(n), i = (d.samples || []).findIndex(x => x.id === tab), out = [], day = watDay(d);
+  if (n.pm === S.me.id && n.status === 'submitted') out.push('<button class="btn go" data-act="reviewed">Mark reviewed</button>');
+  if (n.owner === S.me.id && n.status === 'submitted' && !n._queued) out.push('<button class="btn" data-act="reopen">Reopen to edit</button>');
+  out.push('<button class="btn" data-act="watpdf">PDF</button><button class="btn" data-act="dupwat">Copy for next round</button>');
+  if ((n.owner === S.me.id && n.status === 'draft') || isAdmin()) out.push('<button class="btn warn" data-act="delplan">Delete</button>');
+  app.innerHTML = `<div class="row" style="justify-content:space-between;align-items:flex-start"><div><button class="btn sm" data-go="watlist">← Water sampling</button>
+    <h1>${esc(d.desc || 'New sampling event')}</h1><div class="row small muted"><span class="chip ${c}">${t}</span>${d.projectNo ? esc(d.projectNo) + ' · ' : ''}${day ? esc(obsDate(day)) + ' · ' : ''}${esc((staffById(n.owner) || {}).full_name || '')}${n.submitted_at ? ' · submitted ' + fmtDT(n.submitted_at) : ''}${n.emailed_at ? ' · emailed' : ''}${n.reviewed_at ? ' · reviewed ' + fmtDT(n.reviewed_at) : ''}</div></div><div class="row">${out.join('')}</div></div>
+  ${!ed && n.status !== 'draft' ? `<div class="band small">This sheet has been submitted and is read-only.${n.owner === S.me.id && n.status === 'submitted' ? ' Use “Reopen to edit” to change it and send it again.' : ''}</div>` : ''}
+  <div class="steps" role="tablist"><button data-wat="info" class="${tab === 'info' ? 'on' : ''}">Project Info</button>${(d.samples || []).map((x, j) => `<button data-wat="${esc(x.id)}" class="${tab === x.id ? 'on' : ''}">${esc(watLabel(x, j))}</button>`).join('')}${ed ? '<button data-act="watadd" class="wadd">+ Sample</button>' : ''}<button data-wat="send" class="${tab === 'send' ? 'on' : ''}">${ed ? 'Sign &amp; send' : 'Summary'}</button></div>
+  <form id="pform" onsubmit="return false">${tab === 'info' ? watInfo(n, ed) : tab === 'send' ? watSend(n, ed) : watPage(n, ed, i)}</form>`;
+  if (!ed) $$('#pform input,#pform select,#pform textarea').forEach(x => { x.disabled = true; });
+  $$('#pform textarea').forEach(autoGrow); if (tab === 'send') initPads(ed); if ($('img[data-thumb]')) fillThumbs();
+  const st = $('.steps'), on = $('.steps .on'); if (on && st.scrollWidth > st.clientWidth) st.scrollLeft += on.getBoundingClientRect().left - st.getBoundingClientRect().left - 40;
+}
+function watInfo(n, ed) {
+  const d = n.data, first = (d.samples || [])[0];
+  return `<div class="card"><h2 style="margin-top:0">General Information</h2><div class="grid2">${fld('Project # (include province)', 'projectNo', d.projectNo, {req: 1})}
+   <label class="f">Project manager (reviewer) <span class="req">*</span><select data-pm>${['<option value="">Choose…</option>', ...pms().map(s => `<option value="${esc(s.id)}" ${s.id === n.pm ? 'selected' : ''}>${esc(s.full_name)}</option>`)].join('')}</select></label>
+   ${fld('Project description', 'desc', d.desc, {req: 1})}
+   <label class="f">Sampler(s) <span class="req">*</span><input type="text" data-f="samplers" value="${esc(d.samplers || '')}">${ed ? `<select data-watper style="margin-top:6px;min-height:36px"><option value="">+ Add a Hive person…</option>${S.staff.filter(s => s.active !== false).map(s => `<option value="${esc(s.id)}">${esc(s.full_name)}</option>`).join('')}</select>` : ''}</label></div>
+   <p class="small muted">These print on the report for every sample. The date and time are on each sample’s own tab.</p></div>
+  <div class="row" style="justify-content:flex-end">${first ? `<button type="button" class="btn pri" data-wat="${esc(first.id)}">Next: ${esc(watLabel(first, 0))} →</button>` : ''}</div>`;
+}
+function watPhotos(d, x, slot, ed) {
+  const [l, max] = WAT_SLOT[slot], L = watPh(d, x.id, slot), one = max === 1, v = s => esc(s == null ? '' : s);
+  return `<div class="wq"><p><b>${esc(l)}</b>${slot === 'def' ? '' : ' <span class="req">*</span>'}</p>${L.length ? `<div class="wph" style="margin:8px 0">${L.map(p => `<div class="wpb"><div class="pic"><img data-thumb="${v(p.id)}" alt="${v(l)}"></div><div class="meta" data-wphm="${v(p.id)}">${wetPhHtml(p)}</div>${ed ? `<button type="button" class="btn sm warn" data-act="watphdel" data-id="${v(p.id)}" aria-label="Remove photo">✕ Remove</button>` : ''}</div>`).join('')}</div>` : ed ? '' : '<p class="muted small">No photo.</p>'}
+   ${ed && (one || L.length < max) ? `<div class="row" style="margin:8px 0"><label class="btn sm">📷 ${one && L.length ? 'Retake' : 'Take photo'}<input type="file" accept="image/*" capture="environment" data-watph="${slot}" hidden></label><label class="btn sm">🖼 Upload<input type="file" accept="image/*" ${one ? '' : 'multiple'} data-watph="${slot}" hidden></label></div>` : ''}</div>`;
+}
+function watPage(n, ed, i) {
+  const d = n.data, x = d.samples[i], b = `samples.${i}.`, v = s => esc(s == null ? '' : s), req = ' <span class="req">*</span>', nx = d.samples[i + 1];
+  const len = (k, u, l, us) => `<label class="f">${l}<span class="wun"><input type="text" inputmode="decimal" data-f="${b}${k}" value="${v(x[k])}"><select data-f="${b}${u}" aria-label="Units">${us.map(o => `<option ${x[u] === o ? 'selected' : ''}>${o}</option>`).join('')}</select></span></label>`;
+  const radio = (k, opts, attr = '') => `<div class="row" style="gap:4px 24px">${opts.map(o => `<label class="chk"><input type="radio" name="wr-${k}" data-f="${b}${k}" ${attr} value="${o}" ${x[k] === o ? 'checked' : ''}> ${o}</label>`).join('')}</div>`;
+  return `<section class="card"><h2>Sample Location Details</h2><div class="grid2"><label class="f">Sample ID${req}<input type="text" data-f="${b}sid" data-watname value="${v(x.sid)}" autocapitalize="characters" spellcheck="false" placeholder="e.g. NTI-MW02C"></label>
+     <div class="grid2" style="gap:10px"><label class="f">Date${req}<input type="date" data-f="${b}date" value="${v(x.date)}"></label><label class="f">Time${req}<input type="time" data-f="${b}time" value="${v(x.time)}"></label></div></div>
+   ${ed && (!x.date || !x.time) ? '<button type="button" class="btn sm" data-act="watnow" style="margin-bottom:8px">Use the date and time now</button>' : ''}
+   ${watPhotos(d, x, 'loc', ed)}${watPhotos(d, x, 'area', ed)}<div class="wq"><p><b>Sample type</b>${req}</p>${radio('type', ['Surface Water', 'Groundwater'], 'data-watre')}</div></section>
+  ${watGw(x) ? `<section class="card"><h2>Monitoring Well</h2><div class="wq" style="border:0"><p><b>Well condition</b></p>${radio('wellCond', ['In Good Condition', 'Has Defects'], 'data-watre')}</div>
+   ${watDef(x) ? `<label class="f">Describe the defects${req}<textarea data-f="${b}defects" rows="2">${v(x.defects)}</textarea></label>${watPhotos(d, x, 'def', ed)}` : ''}
+   <div class="grid2" style="margin-top:10px">${len('pvc', 'pvcU', 'Distance from top of PVC to top of well casing', ['cm', 'm', 'in', 'ft'])}${len('gs', 'gsU', 'Distance from ground surface to top of casing', ['cm', 'm', 'in', 'ft'])}${len('wl', 'wlU', 'Starting water depth', ['m', 'cm', 'ft'])}
+   <label class="f">Approximate volume of water purged (L)<input type="text" inputmode="decimal" data-f="${b}purged" value="${v(x.purged)}"></label><label class="f">Well volumes removed<input type="text" inputmode="decimal" data-f="${b}vols" value="${v(x.vols)}"></label></div></section>` : ''}
+  <section class="card"><h2>Water Quality</h2><label class="f">Comments on water appearance/quality (transparency, colour, odours, etc.)${req}<textarea data-f="${b}look" rows="2">${v(x.look)}</textarea></label>
+   <h3>YSI Measurements</h3><p class="small muted">Tap N/A if the meter didn’t measure it, so a blank isn’t recorded as 0.</p><div class="wys">${WAT_YSI.map(([k, l, u]) => `<div><label class="f">${l}${k === 'ph' ? '' : ` (${u})`}${req}<input type="text" inputmode="decimal" data-f="${b}ysi.${k}" data-waty="${k}" value="${v((x.ysi || {})[k])}"></label>${ed ? `<button type="button" class="btn sm" data-act="watna" data-k="${k}" aria-label="${l} not measured">N/A</button>` : ''}</div>`).join('')}</div>
+   <label class="f" style="margin-top:10px">Additional details<textarea data-f="${b}more" rows="3">${v(x.more)}</textarea></label></section>
+  <div class="row" style="justify-content:space-between"><div class="row"><button type="button" class="btn" data-wat="${i ? esc(d.samples[i - 1].id) : 'info'}">← ${i ? esc(watLabel(d.samples[i - 1], i - 1)) : 'Project Info'}</button>${ed ? '<button type="button" class="btn warn" data-act="watdel">Remove sample</button>' : ''}</div><div class="row">${ed ? '<button type="button" class="btn" data-act="watadd">+ Sample</button>' : ''}<button type="button" class="btn pri" data-wat="${nx ? esc(nx.id) : 'send'}">Next: ${nx ? esc(watLabel(nx, i + 1)) : ed ? 'sign &amp; send' : 'summary'} →</button></div></div>`;
+}
+function watSend(n, ed) {
+  const d = n.data, pr = watProblems(n), wa = watWarnings(n), pm = staffById(n.pm), list = mailList('water');
+  const li = c => ([k, t]) => `<li class="${c}">${c ? '✕ ' : ''}${esc(t)} ${k === 'sign' ? '' : `<button type="button" class="btn sm" data-wat="${esc(k)}">Go there</button>`}</li>`;
+  return `<div class="grid2"><div class="card"><h2 style="margin-top:0">${ed ? 'Before you send' : 'Summary'}</h2>${ed ? (pr.length ? `<ul class="check">${pr.map(li('no')).join('')}</ul>` : '<p style="color:#3c7d16;font-weight:700">✓ Everything needed is filled in.</p>') : ''}
+    ${ed && wa.length ? `<p class="small" style="margin-bottom:0"><b>Worth checking</b> (you can send it anyway)</p><ul class="check small">${wa.map(li('')).join('')}</ul>` : ''}
+    <p class="small">${(d.samples || []).length} sample${(d.samples || []).length === 1 ? '' : 's'}: ${(d.samples || []).map((x, i) => esc(watLabel(x, i))).join(', ')}</p></div>
+   <div class="card"><h2 style="margin-top:0">Send to</h2><p><b>${pm ? esc(pm.full_name) : 'No project manager chosen'}</b>${pm ? `<br><span class="muted">${esc(pm.email)}</span>` : ''}</p>${list.length ? `<p class="small"><b>Also sent to:</b> ${list.map(esc).join(', ')}</p>` : ''}
+    <p class="muted small">One PDF with a report for each sample, emailed to the PM with a copy to you. If you are offline it waits on this device and sends itself when you are back online.</p></div></div>
+   <div class="card">${signBlock('sign', 'Signature/Initials', 'Printed on the report for every sample.', d.sign, ed)}</div>
+   ${ed ? `<div class="sticky-actions"><button type="button" class="btn" data-act="watpdf">Preview PDF</button><button type="button" class="btn pri" data-act="watsubmit" ${pr.length ? 'disabled' : ''}>Submit to PM</button></div>` : ''}`;
+}
+
+/* ---------- events ---------- */
+document.addEventListener('input', e => { const t = e.target; if (!P || !isWat(P) || S.view !== 'plan' || !t.closest('#pform')) return;
+  if (t.matches('[data-watname]')) { const b = $('.steps .on'), i = (P.data.samples || []).findIndex(x => x.id === watTab(P)); if (b) b.textContent = t.value.trim() || `Sample ${i + 1}`; }
+  if (t.dataset.f === 'desc') $('h1').textContent = t.value || 'New sampling event'; });
+document.addEventListener('change', e => { const t = e.target; if (!P || !isWat(P) || S.view !== 'plan' || !t.closest('#pform')) return; const again = () => { const y = scrollY; render(); scrollTo(0, y); };
+  if (t.dataset.watph && t.files && t.files.length) { const f = [...t.files], cam = t.hasAttribute('capture'); t.value = ''; watAddPhotos(f, t.dataset.watph, cam); }
+  else if (t.matches('[data-watre]')) { setPath(P.data, t.dataset.f, t.value); touch(); again(); }
+  else if (t.matches('[data-watper]') && t.value) { const s = staffById(t.value), cur = watT(P.data.samplers); if (s && !cur.includes(s.full_name)) { P.data.samplers = (cur ? cur + ', ' : '') + s.full_name; touch(); } again(); } });
+document.addEventListener('click', e => { const t = e.target.closest('[data-wat]'); if (t && P && isWat(P)) { LS.set('watab:' + P.id, t.dataset.wat); render(); scrollTo(0, 0); } });
+async function watAddPhotos(files, slot, cam) {
+  const n = P, x = watCur(), max = WAT_SLOT[slot][1]; if (!x) return; n.data.photos = n.data.photos || [];
+  for (const f of files.filter(f => /^image\//.test(f.type) || /\.(jpe?g|png|heic|webp)$/i.test(f.name || ''))) {
+    if (max > 1 && watPh(n.data, x.id, slot).length >= max) { toast(`Up to ${max} photos here.`); break; }
+    try { const m = await phlMeta(f), {blob, w, h} = await shrinkToBlob(f), id = uid(); await DB.set(phKey(id), blob);
+      if (max === 1) { const old = n.data.photos.findIndex(p => p.pt === x.id && p.slot === slot); if (old >= 0) await removeObsPhoto(old); }
+      const p = {id, pt: x.id, slot, caption: '', date: cam ? today() : '', at: new Date().toISOString(), w, h, ...m}; n.data.photos.push(p); if (cam && !phlHas(p) && LS.get('phlloc') !== '0') phlLocate(n, p);
+    } catch (e) { toast(e.message || String(e), 5000); } }
+  touch(); const y = scrollY; render(); scrollTo(0, y);
+}
+async function watClick(act, a) {
+  const again = () => { touch(); const y = scrollY; render(); scrollTo(0, y); };
+  switch (act) {
+    case 'newwat': newWat(); return true;
+    case 'dupwat': newWat(P); toast('Copied the project and sample IDs. Readings and photos start blank.', 4500); return true;
+    case 'watadd': { const last = (P.data.samples || []).slice(-1)[0] || {}, x = watSample({type: last.type || '', pvcU: last.pvcU || 'cm', gsU: last.gsU || 'cm', wlU: last.wlU || 'm'}); (P.data.samples = P.data.samples || []).push(x); LS.set('watab:' + P.id, x.id); touch(); render(); scrollTo(0, 0); return true; }
+    case 'watdel': { const x = watCur(); if (!x || !await ask('Remove sample?', `Remove ${watT(x.sid) || 'this sample'} and everything recorded for it, including its photos?`, 'Remove', 1)) return true; P.data.samples = P.data.samples.filter(z => z.id !== x.id); touch(); for (let k; (k = (P.data.photos || []).findIndex(p => p.pt === x.id)) >= 0;) await removeObsPhoto(k); LS.set('watab:' + P.id, (P.data.samples[0] || {}).id || 'info'); render(); scrollTo(0, 0); return true; }
+    case 'watphdel': { if (!await ask('Remove photo?', 'Remove this photo?', 'Remove', 1)) return true; const k = (P.data.photos || []).findIndex(p => p.id === a.dataset.id); if (k >= 0) await removeObsPhoto(k); again(); return true; }
+    case 'watnow': { const x = watCur(); if (x) { x.date = x.date || today(); x.time = x.time || watNow(); again(); } return true; }
+    case 'watna': { const x = watCur(), k = a.dataset.k; if (x) { x.ysi = x.ysi || {}; x.ysi[k] = x.ysi[k] === 'N/A' ? '' : 'N/A'; const i = $(`[data-waty="${k}"]`); if (i) i.value = x.ysi[k]; touch(); } return true; }
+    case 'watpdf': toast('Building the PDF…', 2000); try { saveFile(await watPdf(P), watName(P)); } catch (e) { console.error(e); toast(e.message || String(e), 6000); } return true;
+    case 'watsubmit': submitWat(); return true;
+  }
+  return false;
+}
+
+/* ---------- PDF: laid out like the previous field app's report, one report per sample ---------- */
+const watName = n => `${watT(n.data.projectNo) || 'Project'} - ${watDay(n.data) || today()} - Water Sampling.pdf`.replace(/[\\/:*?"<>|]/g, '-');
+async function watTrim(src) { // cut the empty space around the signature so initials print at a readable size
+  try { const im = new Image(); await new Promise((r, j) => { im.onload = r; im.onerror = j; im.src = src; }); const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0); const p = g.getImageData(0, 0, c.width, c.height).data; let a = c.width, b = c.height, e = 0, f = 0;
+    for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) { const k = (y * c.width + x) * 4; if (p[k + 3] > 40 && p[k] + p[k + 1] + p[k + 2] < 600) { a = Math.min(a, x); e = Math.max(e, x); b = Math.min(b, y); f = Math.max(f, y); } }
+    if (e <= a || f <= b) return src; a = Math.max(0, a - 6); b = Math.max(0, b - 6); const o = document.createElement('canvas'); o.width = Math.min(c.width, e + 6) - a; o.height = Math.min(c.height, f + 6) - b; o.getContext('2d').drawImage(c, a, b, o.width, o.height, 0, 0, o.width, o.height); return o.toDataURL('image/png'); } catch (x) { return src; }
+}
+async function watPdf(n) {
+  const d = n.data; if (!(d.samples || []).length) throw new Error('Add a sample first.');
+  const {jsPDF} = window.jspdf, doc = new jsPDF({unit: 'pt', format: 'letter', compress: true}), W = 612, H = 792, M = 36, G = 24, CW = (W - 2 * M - G) / 2, TOP = 100, BOT = H - 46, X = [M, M + CW + G];
+  const tx = v => watT(v).replace(/\u03bc/g, '\u00b5').replace(/≤/g, '<=').replace(/≥/g, '>=').replace(/\r/g, '').replace(/[^\n\u0000-\u00ff\u2013\u2014\u2018\u2019\u201c\u201d\u2022\u2026]/g, '?');
+  let y = TOP, open = false;
+  const page = () => { if (open) doc.addPage(); open = true; y = TOP; pdfLogo(doc, M, 22, 54); doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(0, 140, 200); doc.text('Hive Engineering Limited', W - M, 32, {align: 'right'}); doc.setFontSize(7.5); doc.setTextColor(40); doc.text(['29 Victoria Street, Moncton', '(506) 386-4897'], W - M, 46, {align: 'right', lineHeightFactor: 1.7}); };
+  const lines = (t, w, s, b) => { doc.setFont('helvetica', b ? 'bold' : 'normal'); doc.setFontSize(s); return t ? doc.splitTextToSize(tx(t), w) : []; };
+  // one row of the report: a label with text or pictures under it, on the left and on the right
+  const cell = c => { if (!c) return {h: 0}; const lb = lines(c[0], CW, 9.5, 1), val = c[2] ? [] : lines(c[1] || (c[3] ? '' : '–'), CW, 9.5); return {lb, val, im: c[2], h: lb.length * 11.5 + (c[2] ? c[2].h + 4 : Math.max(1, val.length) * 11.5) + 10}; };
+  const draw = (c, x) => { if (!c.h) return; let yy = y + 9; doc.setTextColor(0); doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.text(c.lb, x, yy, {lineHeightFactor: 1.21}); yy += c.lb.length * 11.5; if (c.im) c.im.draw(x, yy - 6); else { doc.setFont('helvetica', 'normal'); doc.setTextColor(40); if (c.val.length) doc.text(c.val, x, yy, {lineHeightFactor: 1.21}); } };
+  let bar = null;
+  const drawBar = () => { doc.setFillColor(0, 173, 239); doc.rect(M - 14, y, W - 2 * M + 28, 26, 'F'); doc.setTextColor(15, 42, 54); doc.setFont('helvetica', 'bold'); doc.setFontSize(13); doc.text(bar, M, y + 17.5); y += 34; bar = null; };
+  const row = (a, b) => { let L = cell(a), R = cell(b); const h = Math.max(L.h, R.h);
+    if (y + h + (bar ? 34 : 0) > BOT && y > TOP + 40) page(); if (bar) drawBar();
+    if (h > BOT - y) { // very long text: one column after the other, carried over as many pages as it needs
+      for (const [c, x] of [[L, X[0]], [R, X[1]]]) { if (!c.h) continue; if (c.im) { if (y + c.h > BOT) page(); draw(c, x); y += c.h; continue; } let rest = c.val.slice(), lb = c.lb; if (BOT - y < 60) page();
+        do { const k = Math.max(1, Math.floor((BOT - y - 10) / 11.5) - lb.length), part = rest.slice(0, k); draw({h: 1, lb, val: part}, x); y += (lb.length + part.length) * 11.5 + 10; rest = rest.slice(k); lb = []; if (rest.length) page(); } while (rest.length); } return; }
+    draw(L, X[0]); draw(R, X[1]); y += h; };
+  const pics = async (list, w, mh, per) => { // pictures in a grid, each fitted in its box
+    const L = []; for (const p of list) { const s = await phlSmall(p, per > 1 ? 800 : 1200); if (!s) throw new Error(`A photo isn’t on this device${S.online ? ' or in the cloud' : '. Go online to download it'}.`); L.push({s, p, u: new Uint8Array(await s.blob.arrayBuffer())}); }
+    const g = 5, bw = (w - g * (per - 1)) / per, rows = []; for (let i = 0; i < L.length; i += per) { const r = L.slice(i, i + per).map(q => { const k = Math.min(bw / q.s.w, mh / q.s.h); return {...q, w: q.s.w * k, h: q.s.h * k}; }); rows.push({r, h: Math.max(...r.map(q => q.h))}); }
+    const meta = per === 1 && L.length ? wetPhMeta(L[0].p) : '';
+    return {h: rows.reduce((a, r) => a + r.h + g, 0) + (meta ? 10 : 0), draw: (x, yy) => { rows.forEach(({r, h}) => { r.forEach((q, i) => doc.addImage(q.u, 'JPEG', x + i * (bw + g), yy, q.w, q.h, q.p.id, 'FAST')); yy += h + g; }); if (meta) { doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(90); doc.text(tx(meta.replace(/\s+·\s+/, '  -  ')), x, yy + 5); } }}; };
+  const sg = d.sign && d.sign.sig ? await watTrim(d.sign.sig) : null;
+  for (const [i, x] of d.samples.entries()) {
+    page(); const gw = watGw(x), y1 = x.ysi || {}, u = (v, un) => watT(v) ? (/^[<>~]?\s*[-\d.,]+$/.test(watT(v)) && un ? `${watT(v)} ${un}` : watT(v)) : '';
+    bar = 'General Information'; row(['Project # (include PROVINCE):', d.projectNo], ['Project Description:', d.desc]); row(['Date:', x.date ? obsDate(x.date) : ''], ['Time:', watTime(x.time)]);
+    y += 6; bar = 'Sample Location Details'; row(['Sampler(s):', d.samplers], ['Sample ID:', watLabel(x, i)]);
+    const loc = watPh(d, x.id, 'loc'), ar = watPh(d, x.id, 'area'); row(['Photo of Sample Location (w/ Whiteboard if MW):', '', loc.length ? await pics(loc, CW, 215, 1) : null], ['Photos of Surrounding Areas:', '', ar.length ? await pics(ar.slice(0, 6), CW, 100, 2) : null]);
+    for (let k = 6; k < ar.length; k += 4) row(['Photos of Surrounding Areas (continued):', '', await pics(ar.slice(k, k + 4), W - 2 * M, 110, 4)]);
+    if (gw) { row(['Sample Type:', x.type], ['Well Condition:', x.wellCond]);
+      if (watDef(x)) { const df = watPh(d, x.id, 'def'); row(['Describe Defects:', x.defects], ['Photo(s) of Defects:', '', df.length ? await pics(df.slice(0, 6), CW, 100, 2) : null]); for (let k = 6; k < df.length; k += 4) row(['Photo(s) of Defects (continued):', '', await pics(df.slice(k, k + 4), W - 2 * M, 110, 4)]); }
+      row(['Distance from top of PVC to top of well casing:', u(x.pvc, x.pvcU)], ['Distance from ground surface to top of casing:', u(x.gs, x.gsU)]); row(['Starting Water Depth:', u(x.wl, x.wlU)], ['Approximate Volume of Water Purged:', u(x.purged, 'L')]); row(['Well Volumes Removed:', x.vols], ['Comments on Water Appearance/Quality (Transparency, Colour, Odours, etc.):', x.look]); }
+    else row(['Sample Type:', x.type], ['Comments on Water Appearance/Quality (Transparency, Colour, Odours, etc.):', x.look]);
+    y += 6; const yr = WAT_YSI.map(([k, l, un]) => [l + ':', u(y1[k], k === 'ph' ? '' : un)]); if (y + 34 + 4 * 33 > BOT) page(); bar = 'YSI Measurements'; for (let k = 0; k < yr.length; k += 2) row(yr[k], yr[k + 1]);
+    y += 6; if (y + 34 + 95 > BOT) page(); bar = 'Final Comments'; let im = null;
+    if (sg) { try { const q = doc.getImageProperties(sg), k = Math.min(CW * 0.8 / q.width, 50 / q.height, 0.6); im = {h: q.height * k + 14, draw: (xx, yy) => { doc.addImage(sg, 'PNG', xx, yy, q.width * k, q.height * k, 'sign', 'FAST'); doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(40); doc.text(tx(d.sign.name), xx, yy + q.height * k + 9); }}; } catch (e) {} }
+    row(['Additional Details:', x.more], ['Signature/Initials:', '', im]);
+  }
+  const N = doc.getNumberOfPages(); for (let k = 1; k <= N; k++) { doc.setPage(k); doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(40); doc.text(`Page ${k} of ${N}`, W - M, H - 24, {align: 'right'}); }
+  doc.setProperties({title: `Water Sampling – ${tx(d.desc)}`, author: 'Hive Engineering'}); return doc.output('blob');
+}
+async function submitWat() {
+  const pr = watProblems(P); if (pr.length) { toast('Fill in the missing items first.'); return; }
+  const pm = staffById(P.pm), list = mailList('water');
+  if (!await ask('Submit water sampling?', `The PDF will be emailed to ${pm.full_name} (${pm.email}), with a copy to you${list.length ? ' and ' + list.length + ' other' + (list.length > 1 ? 's' : '') : ''}. You won’t be able to edit it unless you reopen it.`, 'Submit')) return;
+  let blob; try { toast('Building the PDF…', 2500); blob = await watPdf(P); } catch (e) { toast(e.message || String(e), 6000); return; }
+  P.status = 'submitted'; P.submitted_at = new Date().toISOString(); P.data.submittedBy = S.me.id; P.email_error = null; touch();
+  if (S.mode === 'demo') { P._dirty = false; await saveNotes(); render(); const n = P, m = modal(`<div class="mhead"><h2>Email that would be sent</h2><button class="iconbtn" data-x aria-label="Close">✕</button></div><div class="band small">Demo mode – nothing was sent. With the server set up this goes out automatically.</div><p><b>To:</b> ${esc(pm.full_name)} &lt;${esc(pm.email)}&gt;<br><b>Subject:</b> ${esc(n.data.desc)} - ${esc(n.data.projectNo)} - Water Sampling</p><p><b>Attachment:</b> ${esc(watName(n))}</p><div class="row"><button class="btn pri" id="dl">Download the PDF</button><button class="btn" data-x>Close</button></div>`, 'narrow'); $('#dl', m).onclick = () => saveFile(blob, watName(n)); m.addEventListener('click', e => { if (e.target.closest('[data-x]')) closeModal(); }); return; }
+  P._queued = true; S.outbox = S.outbox.filter(o => o.id !== P.id); S.outbox.push({id: P.id, pdf: blob, ext: 'pdf'});
+  await DB.set(key('outbox'), S.outbox); await saveNotes(); render();
+  if (S.online) { toast('Sending…'); await sync(); const n = S.notes[P.id]; toast(n && !n._queued ? 'Submitted and emailed to ' + pm.full_name : 'Saved. It will retry sending.', 5000); render(); }
+  else toast('You are offline. The sheet is saved and will send itself when you are back online.', 5000);
+}
+
 /* ---------- library (PC editable table) ---------- */
 let LIB = null; // working copy
 const libFilled = x => !!(x.name.trim() || (x.desc || '').trim() || (x.control || '').trim());
@@ -4315,7 +4538,7 @@ function inviteInfo(s) {
   m.addEventListener('click', e => { if (e.target.closest('[data-x]')) closeModal(); });
 }
 /* ---------- default email lists: who always gets a copy of each section's reports ---------- */
-const MAIL_SECTIONS = [['safety', 'Safety plans'], ['esa', 'Phase I ESA'], ['hazmat', 'HazMat'], ['observation', 'Observation reports'], ['notes', 'General notes'], ['wetlands', 'Wetland delineations']];
+const MAIL_SECTIONS = [['safety', 'Safety plans'], ['esa', 'Phase I ESA'], ['hazmat', 'HazMat'], ['observation', 'Observation reports'], ['notes', 'General notes'], ['wetlands', 'Wetland delineations'], ['water', 'Water sampling']];
 const EMAIL_RE = /^[^\s@,;<>]+@[^\s@,;<>]+\.[a-z]{2,}$/i;
 const parseEmails = t => [...new Set(String(t || '').split(/[\s,;]+/).map(x => x.trim().toLowerCase()).filter(Boolean))];
 const mailList = sec => ((S.cfg.mailing || {})[sec] || []);
@@ -4370,6 +4593,7 @@ document.addEventListener('click', async e => {
   if (await hzClick(act, a, i)) return;
   if (await gnClick(act, a, i)) return;
   if (await wetClick(act, a, i)) return;
+  if (await watClick(act, a)) return;
   if (P && (isObs(P) || isGn(P)) && await phlClick(act, a)) return;
   switch (act) {
     case 'menu': openMenu(); break;
@@ -4402,7 +4626,7 @@ document.addEventListener('click', async e => {
     case 'reviewed': P.status = 'reviewed'; P.reviewed_at = new Date().toISOString(); P.reviewed_by = S.me.id; P._dirty = true; await saveNotes(); queueSync(200); render(); toast('Marked reviewed'); break;
     case 'reopen': if (await ask('Reopen to edit?', 'The plan goes back to draft. Submit it again when you are done, and the PM gets the new version.', 'Reopen')) { P.status = 'draft'; touch(); render(); } break;
     case 'dup': newPlan(P); toast('Copied. Signatures and dates were cleared.'); break;
-    case 'delplan': if (await ask('Delete plan?', 'This deletes the plan for everyone. It can’t be undone.', 'Delete', 1)) { if (S.mode === 'demo' || P._local) delete S.notes[P.id]; else { P._deleted = true; } S.outbox = S.outbox.filter(o => o.id !== P.id); await DB.set(key('outbox'), S.outbox); await saveNotes(); queueSync(200); if (isObs(P) || isHaz(P) || isGn(P)) { for (const ph of [...(P.data.photos || []), ...(P.data.sitePhotos || [])]) { try { await DB.set(phKey(ph.id), undefined); } catch (e) {} } if (S.mode === 'live' && S.online) { const paths = (P.data.photos || []).map(x => x.path).filter(Boolean); if (paths.length) Live.sb.storage.from('hn-photos').remove(paths).catch(() => {}); } go(isHaz(P) ? 'hazlist' : isGn(P) ? 'gnlist' : 'obslist', null, true); } else go(isWet(P) ? 'wetlist' : 'list', null, true); } break;
+    case 'delplan': if (await ask('Delete plan?', 'This deletes the plan for everyone. It can’t be undone.', 'Delete', 1)) { if (S.mode === 'demo' || P._local) delete S.notes[P.id]; else { P._deleted = true; } S.outbox = S.outbox.filter(o => o.id !== P.id); await DB.set(key('outbox'), S.outbox); await saveNotes(); queueSync(200); if (isObs(P) || isHaz(P) || isGn(P)) { for (const ph of [...(P.data.photos || []), ...(P.data.sitePhotos || [])]) { try { await DB.set(phKey(ph.id), undefined); } catch (e) {} } if (S.mode === 'live' && S.online) { const paths = (P.data.photos || []).map(x => x.path).filter(Boolean); if (paths.length) Live.sb.storage.from('hn-photos').remove(paths).catch(() => {}); } go(isHaz(P) ? 'hazlist' : isGn(P) ? 'gnlist' : 'obslist', null, true); } else go(isWet(P) ? 'wetlist' : isWat(P) ? 'watlist' : 'list', null, true); } break;
     // library
     case 'libadd': LIB.unshift({id: 'L' + uid().slice(0, 8), name: '', kind: 'Activity', loc: 'Field', desc: '', resp: 'Employee', risk: '', control: '', residual: '', active: true}); LS.set('libq', ''); viewLibrary($('#app')); $('[data-li="0"] textarea').focus(); break;
     case 'libdel': if (!libFilled(LIB[i])) { LIB.splice(i, 1); viewLibrary($('#app')); $$('[data-act=libsave],[data-act=libundo]').forEach(b => b.disabled = JSON.stringify(LIB) === JSON.stringify(S.cfg.library)); break; } if (await ask('Delete row?', `Delete “${LIB[i].name}” from the library? Plans that already use it keep their copy. (Untick “In use” instead to hide it without deleting.)`, 'Delete', 1)) { LIB.splice(i, 1); viewLibrary($('#app')); } break;
@@ -4442,7 +4666,7 @@ document.addEventListener('click', async e => {
 });
 function promptText(title, label, val) { return new Promise(res => { const m = modal(`<h2>${esc(title)}</h2><form id="pt"><label class="f">${esc(label)}<input type="text" id="ptv" value="${esc(val || '')}" required></label><div class="row" style="justify-content:flex-end;margin-top:12px"><button type="button" class="btn" data-x>Cancel</button><button class="btn pri">OK</button></div></form>`, 'narrow'); $('#ptv', m).focus(); m.addEventListener('click', e => { if (e.target.closest('[data-x]')) { closeModal(); res(null); } }); $('#pt', m).onsubmit = e => { e.preventDefault(); const v = $('#ptv', m).value.trim(); closeModal(); res(v); }; }); }
 
-const VIEWS = {home: viewHome, list: viewList, plan: viewPlan, library: viewLibrary, docs: viewDocs, templates: viewTemplates, emergency: viewEmergency, admin: viewAdmin, texts: viewTexts, mailing: viewMailing, obslist: viewObsList, hazlist: viewHazList, gnlist: viewGnList, wetlist: viewWetList};
+const VIEWS = {home: viewHome, list: viewList, plan: viewPlan, library: viewLibrary, docs: viewDocs, templates: viewTemplates, emergency: viewEmergency, admin: viewAdmin, texts: viewTexts, mailing: viewMailing, obslist: viewObsList, hazlist: viewHazList, gnlist: viewGnList, wetlist: viewWetList, watlist: viewWatList};
 
 /* ---------- demo sample ---------- */
 function seedDemoNotes() {
