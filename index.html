@@ -323,7 +323,7 @@ details>summary{cursor:pointer;font-weight:600;min-height:36px;display:flex;alig
 <script>
 {
 'use strict';
-const VERSION = '0.15.1';
+const VERSION = '0.15.2';
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -4954,7 +4954,7 @@ async function submitEsa() {
 }
 
 /* ================= PCM: AIR CLEARANCE TESTING (Certificate of Analysis, PDF) =================
-   d = {projectNo, site, name, client, type, prov, date, sampler, analyst, adate, samples[], blank{n, b}, gen[], closed{at, by}, log, sign, cert{y, n, no, rev}, want, photos[]}
+   d = {projectNo, site, name, client, scope, type, prov, date, sampler, analyst, adate, samples[], blank{n, b}, gen[], closed{at, by}, log, sign, cert{y, n, no, rev}, want, photos[]}
    The sampler (sampler_id) can hand the closed-out samples to an analyst, who becomes the owner; handed[] = {from, to, at}. The server does it (hn_pcm_hand_over).
    sample = {id, sid, auto, loc, f1, t1, f2, t2, res{n, b, over}, con{pick, text}}. Photo slots: pcm (on site, two or more per sample) and pcmlab (analysis).
    The arithmetic is Hive's Excel certificate, cell for cell. Settings: S.cfg.pcm = {last{'26': 27}, concl[], gen[]}, kept in Admin > PCM. */
@@ -5013,7 +5013,7 @@ function viewPcmList(app) {
   const tab = S.param || 'mine', all = Object.values(S.notes).filter(n => !n._deleted && isPcm(n));
   const sets = {mine: all.filter(n => n.owner === S.me.id), field: all.filter(n => n.owner !== S.me.id && n.data && n.data.sampler_id === S.me.id), review: all.filter(n => n.pm === S.me.id && n.owner !== S.me.id), all}, list = (sets[tab] || sets.mine).sort((a, b) => (b.updated_at || '').localeCompare(a.updated_at || ''));
   const q = (LS.get('pcq') || '').toLowerCase(), no = n => ((n.data || {}).cert || {}).no || '', shown = list.filter(n => !q || [no(n), n.title, n.project_no, n.data && n.data.name, n.data && n.data.client, ...((n.data && n.data.samples) || []).map(x => x.sid), (staffById(n.owner) || {}).full_name].join(' ').toLowerCase().includes(q));
-  app.innerHTML = `<button class="btn sm" data-go="home">← Sections</button><div class="row" style="justify-content:space-between"><h1>PCM air testing</h1><div class="row">${isAdmin() ? '<button class="btn" data-go="pcmset">Conclusions and numbers</button>' : ''}<button class="btn pri" data-act="newpcm">+ New air test</button></div></div>
+  app.innerHTML = `<button class="btn sm" data-go="home">← Sections</button><div class="row" style="justify-content:space-between"><h1>PCM air testing</h1><div class="row">${isAdmin() ? '<button class="btn" data-go="pcmscope">Scope responses</button><button class="btn" data-go="pcmset">Conclusions and numbers</button>' : ''}<button class="btn pri" data-act="newpcm">+ New air test</button></div></div>
   <div class="tabs"><button class="tab ${tab === 'mine' ? 'on' : ''}" data-go="pcmlist" data-p="mine">My tests</button>
   ${sets.field.length || tab === 'field' ? `<button class="tab ${tab === 'field' ? 'on' : ''}" data-go="pcmlist" data-p="field">With an analyst (${sets.field.filter(n => n.status === 'draft').length})</button>` : ''}
   ${S.me.is_pm || isAdmin() ? `<button class="tab ${tab === 'review' ? 'on' : ''}" data-go="pcmlist" data-p="review">Sent to me (${sets.review.filter(n => n.status === 'submitted').length})</button>` : ''}
@@ -5025,7 +5025,7 @@ function viewPcmList(app) {
   $('#pcq').oninput = e => { LS.set('pcq', e.target.value); const pos = e.target.selectionStart; viewPcmList(app); const i = $('#pcq'); i.focus(); i.setSelectionRange(pos, pos); };
 }
 function newPcm() {
-  const id = uid(), now = new Date().toISOString(), me = S.me, data = {projectNo: '', site: '', name: '', client: '', type: '', prov: '', date: today(), sampler: me.full_name, sampler_id: me.id, analyst_id: me.id, analyst: LS.get('pcman') || me.full_name, adate: '', samples: [pcmSample()], blank: {n: '0', b: '100'}, gen: [pcmCfg().gen[0]].filter(Boolean), closed: null, log: true, sign: null, photos: []}; pcmNumber(data);
+  const id = uid(), now = new Date().toISOString(), me = S.me, data = {projectNo: '', site: '', name: '', client: '', scope: '', type: '', prov: '', date: today(), sampler: me.full_name, sampler_id: me.id, analyst_id: me.id, analyst: LS.get('pcman') || me.full_name, adate: '', samples: [pcmSample()], blank: {n: '0', b: '100'}, gen: [pcmCfg().gen[0]].filter(Boolean), closed: null, log: true, sign: null, photos: []}; pcmNumber(data);
   S.notes[id] = {id, section: 'pcm', kind: 'pcm_air', owner: me.id, pm: null, status: 'draft', title: '', project_no: '', data, created_at: now, updated_at: now, _dirty: true, _local: true}; saveNotes(); LS.set('pctab:' + id, 'info'); go('plan', id);
 }
 
@@ -5071,6 +5071,7 @@ function pcmInfo(n, ed) {
   return `<section class="card"><h2>Project Information</h2><div class="grid2">${eT('Project number', 'projectNo', {req: 1, a: 'placeholder="e.g. NB26.02.518"'})}${eT('Project location', 'site', {req: 1, a: 'placeholder="Printed as Site on the certificate"'})}${eT('Project name', 'name', {req: 1, a: 'placeholder="e.g. Air Clearance"'})}${eT('Client', 'client')}</div>
    <p class="el"><b>Air sample type</b> <span class="req">*</span></p>${eS('type', ['Clearance', 'Monitoring'], 'Air sample type')}
    <label class="f" style="margin-top:14px">Province <span class="req">*</span><select data-pcprov><option value="">Choose…</option>${PCM_PROV.map(([k, l]) => `<option value="${k}" ${d.prov === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label><p class="small muted">The province sets which conclusions can be picked on the Results tab.</p></section>
+  <section class="card"><h2>Scope of Abatement</h2>${eA('What is being abated, and how much', 'scope', {r: 4, a: 'placeholder="e.g. Removal of about 40 m² of vinyl asbestos floor tile, basement hallway"'})}</section>
   <section class="card"><h2>People and Date</h2><div class="grid2">${eT('Date sampled', 'date', {t: 'date', req: 1})}<label class="f">Project manager (reviewer) <span class="req">*</span><select data-pm>${['<option value="">Choose…</option>', ...pms().map(s => `<option value="${esc(s.id)}" ${s.id === n.pm ? 'selected' : ''}>${esc(s.full_name)}</option>`)].join('')}</select></label>${eT('Sampled by', 'sampler')}</div></section>`;
 }
 function pcmVol(d, x) { // the line under each sample; counts up while the pump runs
@@ -5134,6 +5135,32 @@ function pcmConcForm(q) {
 }
 async function pcmSave(part) { const old = S.cfg.pcm; try { await saveCfg('pcm', {...(old || {}), last: pcmCfg().last, ...part, ...(part.concl ? {v: 2} : {})}); } catch (e) { S.cfg.pcm = old; throw e; } }
 
+/* ---------- Scope of Abatement: every response in one place, to build a pick list from later ---------- */
+let PCM_SC = null; // rows read from the server for this visit; null = use what is on this device
+async function pcmScopeLoad() { // straight from the server, page by page, so older tests are not missed
+  if (S.mode === 'demo' || !S.online) return; const all = []; for (let i = 0; ; i += 500) { const {data, error} = await Live.sb.from('hn_notes').select('id,owner,status,project_no,created_at,data').eq('section', 'pcm').order('id').range(i, i + 499); if (error) throw error; all.push(...data); if (data.length < 500) break; } PCM_SC = all;
+}
+function pcmScopes() {
+  const m = new Map(); (PCM_SC || []).forEach(n => m.set(n.id, n)); Object.values(S.notes).forEach(n => { if (isPcm(n) && (n._dirty || !m.has(n.id))) m.set(n.id, n); if (n._deleted) m.delete(n.id); });
+  return [...m.values()].filter(n => n.data && watT(n.data.scope)).map(n => { const d = n.data; return {id: n.id, date: d.date || String(n.created_at || '').slice(0, 10), projectNo: watT(d.projectNo), name: watT(d.name), site: watT(d.site), client: watT(d.client), prov: d.prov || '', type: d.type || '', scope: watT(d.scope), by: watT(d.sampler), cert: (d.cert || {}).no || ''}; }).sort((a, b) => b.date.localeCompare(a.date));
+}
+const pcmGroups = L => { const m = new Map(); L.forEach(r => { const k = r.scope.toLowerCase().replace(/\s+/g, ' ').replace(/[.\s]+$/, ''); if (!m.has(k)) m.set(k, {scope: r.scope, n: 0, last: r.date, types: new Set()}); const g = m.get(k); g.n++; if (r.type) g.types.add(r.type); }); return [...m.values()].sort((a, b) => b.n - a.n || b.last.localeCompare(a.last)); };
+function viewPcmScope(app) {
+  if (!isAdmin()) return go('home', null, true); if (app.dataset.sc !== '1') { app.dataset.sc = '1'; PCM_SC = null; pcmScopeLoad().then(() => { if (S.view === 'pcmscope') viewPcmScope(app); }).catch(x => { console.warn(x); if (S.view === 'pcmscope') toast('Couldn’t read the full list from the server. Showing what is on this device.', 5000); }); setTimeout(() => { delete app.dataset.sc; }, 4000); }
+  const L = pcmScopes(), q = (LS.get('pscq') || '').toLowerCase(), hit = L.filter(r => !q || Object.values(r).join(' ').toLowerCase().includes(q)), k = pcmGroups(L).length;
+  app.innerHTML = `<button class="btn sm" data-go="pcmlist">← PCM air testing</button><div class="row" style="justify-content:space-between"><h1>Scope of Abatement responses</h1><button class="btn pri" data-act="pcmscx" ${L.length ? '' : 'disabled'}>⇩ Save as Excel</button></div>
+  <p class="lead">${L.length ? `${L.length} response${L.length === 1 ? '' : 's'}, ${k} different wording${k === 1 ? '' : 's'}.` : 'Nothing entered yet.'} The list updates itself from every PCM air test, including drafts.</p>
+  <input type="search" id="pscq" placeholder="Search the wording, project, site, client" value="${esc(LS.get('pscq') || '')}" style="max-width:420px">
+  <div class="list" style="margin-top:10px">${hit.length ? hit.map(r => `<div class="item" style="cursor:default"><div class="grow"><div style="white-space:pre-wrap">${esc(r.scope)}</div><div class="muted small">${[r.date && obsDate(r.date), r.projectNo, r.site, r.type, r.prov, r.by, r.cert].filter(Boolean).map(esc).join(' · ')}</div></div></div>`).join('') : L.length ? '<div class="empty">Nothing matches.</div>' : '<div class="empty">Responses show here once someone fills in Scope of Abatement on a PCM air test.</div>'}</div>`;
+  $('#pscq').oninput = e => { LS.set('pscq', e.target.value); const pos = e.target.selectionStart; viewPcmScope(app); const i = $('#pscq'); i.focus(); i.setSelectionRange(pos, pos); };
+}
+async function pcmScopeXlsx() {
+  await ensureXlsx(); const X = window.XLSX, L = pcmScopes(), wb = X.utils.book_new(), add = (name, rows, w) => { const s = X.utils.aoa_to_sheet(rows); s['!cols'] = w.map(wch => ({wch})); s['!autofilter'] = {ref: s['!ref']}; X.utils.book_append_sheet(wb, s, name); };
+  add('Responses', [['Date sampled', 'Project number', 'Project name', 'Project location', 'Client', 'Province', 'Air sample type', 'Scope of Abatement', 'Sampled by', 'Certificate'], ...L.map(r => [r.date, r.projectNo, r.name, r.site, r.client, r.prov, r.type, r.scope, r.by, r.cert])], [13, 16, 24, 30, 24, 9, 15, 70, 20, 12]);
+  add('Different wordings', [['Scope of Abatement', 'Times used', 'Last used', 'Air sample type'], ...pcmGroups(L).map(g => [g.scope, g.n, g.last, [...g.types].sort().join(', ')])], [70, 11, 13, 24]);
+  await saveFile(new Blob([X.write(wb, {bookType: 'xlsx', type: 'array'})], {type: PHL_XLSX}), `Scope of Abatement responses ${today()}.xlsx`);
+}
+
 /* ---------- events ---------- */
 document.addEventListener('input', e => { const t = e.target; if (!P || !isPcm(P) || S.view !== 'plan' || !t.closest('#pform')) return; const d = P.data, f = t.dataset.f || '', m = /^samples\.(\d+)\.(\w+)$/.exec(f);
   if (f === 'site') $('h1').textContent = t.value || 'New air test'; if (f === 'analyst') LS.set('pcman', t.value.trim()); if (m) { const x = d.samples[+m[1]]; if (m[2] === 'sid') { x.auto = false; const s = $(`[data-pcname="${x.id}"]`); if (s) s.textContent = pcmLabel({sid: t.value}, +m[1]); } if (/^[ft][12]$/.test(m[2])) { setPath(d, f, t.value); const r = $(`[data-pcrun="${x.id}"]`); if (r) r.innerHTML = pcmVol(d, x); } }
@@ -5164,6 +5191,7 @@ async function pcmClick(act, a) {
     case 'pcmwant': { if (watT(d.want)) { d.want = ''; again(); return true; } const yy = pcmADate(d).slice(2, 4), t = await promptText('Use a specific number', `Type the number after ${yy}-, such as 28.`, ''); if (t == null) return true; const m = /^(?:\d\d-)?(\d{1,4})$/.exec(watT(t)); if (watT(t) && !m) { toast('Type just the number, such as 28.'); return true; } d.want = m ? String(+m[1]) : ''; again(); return true; }
     case 'pcmpdf': toast('Building the PDF…', 2000); try { saveFile(await pcmPdf(P), pcmName(P)); } catch (e) { console.error(e); toast(e.message || String(e), 6000); } return true;
     case 'pcmsubmit': submitPcm(a); return true;
+    case 'pcmscx': try { await pcmScopeXlsx(); } catch (x) { toast(x.message || String(x), 5000); } return true;
     case 'pcmcadd': pcmConcForm(); return true; case 'pcmcedit': pcmConcForm(pcmCfg().concl.find(q => q.id === a.dataset.id)); return true;
     case 'pcmlast': { const last = {...pcmCfg().last}; $$('[data-pcy]').forEach(x => { last[x.dataset.pcy] = Math.max(0, Math.floor(+x.value || 0)); }); try { await pcmSave({last}); toast('Numbers saved.'); render(); } catch (e) { /* already shown */ } return true; }
     case 'pcmgadd': { const t = await promptText('Add a general note', 'Offered on every certificate.', ''); if (watT(t)) try { await pcmSave({gen: [...pcmCfg().gen, watT(t)]}); render(); } catch (e) { /* already shown */ } return true; }
@@ -5508,6 +5536,7 @@ function viewAdmin(app) {
    <button class="tile" data-go="emergency"><b>Emergency numbers</b><span class="muted">${S.cfg.emergency.communities.length} communities</span></button>
    <button class="tile" data-go="cdsites"><b>C&amp;D sites</b><span class="muted">${cdList().filter(x => !x.ended).length} current · wells, ponds and project details</span></button>
    <button class="tile" data-go="pcmset"><b>PCM air testing</b><span class="muted">Conclusions by province, certificate numbers</span></button>
+   <button class="tile" data-go="pcmscope"><b>Scope of Abatement responses</b><span class="muted">Everything entered on PCM air tests, with an Excel copy</span></button>
    <button class="tile" data-go="texts"><b>Form wording</b><span class="muted">Purpose, notes, sign-off and email text</span></button>
    <button class="tile" data-go="mailing"><b>Report email lists</b><span class="muted">${MAIL_SECTIONS.map(([k, l]) => `${l}: ${mailList(k).length}`).join(' · ')}</span></button></div>
   <div class="row" style="justify-content:space-between"><h2>Staff (${st.length})</h2><button class="btn pri" data-act="addstaff">+ Add staff</button></div>
@@ -5703,7 +5732,7 @@ document.addEventListener('click', async e => {
 });
 function promptText(title, label, val) { return new Promise(res => { const m = modal(`<h2>${esc(title)}</h2><form id="pt"><label class="f">${esc(label)}<input type="text" id="ptv" value="${esc(val || '')}" required></label><div class="row" style="justify-content:flex-end;margin-top:12px"><button type="button" class="btn" data-x>Cancel</button><button class="btn pri">OK</button></div></form>`, 'narrow'); $('#ptv', m).focus(); m.addEventListener('click', e => { if (e.target.closest('[data-x]')) { closeModal(); res(null); } }); $('#pt', m).onsubmit = e => { e.preventDefault(); const v = $('#ptv', m).value.trim(); closeModal(); res(v); }; }); }
 
-const VIEWS = {home: viewHome, list: viewList, plan: viewPlan, library: viewLibrary, docs: viewDocs, templates: viewTemplates, emergency: viewEmergency, admin: viewAdmin, texts: viewTexts, mailing: viewMailing, obslist: viewObsList, hazlist: viewHazList, gnlist: viewGnList, wetlist: viewWetList, watlist: viewWatList, cdlist: viewCdList, cdsites: viewCdSites, esalist: viewEsaList, pcmlist: viewPcmList, pcmset: viewPcmSet};
+const VIEWS = {home: viewHome, list: viewList, plan: viewPlan, library: viewLibrary, docs: viewDocs, templates: viewTemplates, emergency: viewEmergency, admin: viewAdmin, texts: viewTexts, mailing: viewMailing, obslist: viewObsList, hazlist: viewHazList, gnlist: viewGnList, wetlist: viewWetList, watlist: viewWatList, cdlist: viewCdList, cdsites: viewCdSites, esalist: viewEsaList, pcmlist: viewPcmList, pcmset: viewPcmSet, pcmscope: viewPcmScope};
 
 /* ---------- demo sample ---------- */
 function seedDemoNotes() {
